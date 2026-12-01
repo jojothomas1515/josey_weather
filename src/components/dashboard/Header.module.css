@@ -1,0 +1,56 @@
+.header {
+    padding: 1rem 2rem;
+    display: flex;
+    justify-content: space-between;
+    border: var(--border);
+    isolation: isolate;
+
+    .profile {
+        anchor-name: --profile-anchor;
+
+
+
+        .profile_icon {
+            font-size: 2.2rem;
+            border: var(--border);
+            padding: 0.2rem;
+
+            path {
+                fill: var(--foreground);
+            }
+
+            cursor: pointer;
+        }
+
+
+        .profile_menu {
+            transform-origin: right top;
+            background: var(--background);
+            z-index: 10;
+            position: absolute;
+            border: var(--border);
+            width: max-content;
+            padding: .5rem 1rem;
+            display: flex;
+            flex-direction: column;
+            gap: .5rem;
+            transition: all 300ms ease;
+            scale: 1 0;
+
+            /*top: .5rem;*/
+            position-anchor: --profile-anchor;
+            position-area: bottom span-left;
+            /*border-radius: .2rem;*/
+            box-shadow: 0 0 10px 0 rgba(from var(--foreground) r g b /.4);
+
+        }
+
+        &[data-open-menu="open"] {
+            .profile_menu {
+                scale: 1 1;
+            }
+
+        }
+    }
+
+}

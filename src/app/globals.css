@@ -1,35 +1,73 @@
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+    --background: #ffffff;
+    --foreground: #171717;
 }
+
 @media (prefers-color-scheme: dark) {
-  :root {
-    --background: #000000;
-    --foreground: #ffffff;
-  }
+    :root {
+        --background: #000000;
+        --foreground: #ffffff;
+    }
 }
 
 
 @media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+    :root {
+        --background: #0a0a0a;
+        --foreground: #ededed;
+    }
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  --shadow: 10px 10px 1px var(--foreground);
-  --btn-shadow-left: -7px 7px 1px var(--foreground);
-  --btn-shadow-right: 7px 7px 1px var(--foreground);
-  --transition-btn: all 300ms ease-in-out;
+    background: var(--background);
+    color: var(--foreground);
+    --shadow: 10px 10px 1px var(--foreground);
+    --shadow-btn: 5px 5px 1px var(--foreground);
+    --btn-shadow-left: -7px 7px 1px var(--foreground);
+    --btn-shadow-right: 7px 7px 1px var(--foreground);
+    --transition-btn: all 300ms ease-in-out;
+    --input-background: rgba(from var(--foreground) r g b/.05);
+
+    --border: 2px solid rgba(from var(--foreground) r g b/.5);
+    --border-bold: 2px solid rgba(from var(--foreground) r g b / 1);
+
+    --error: rgba(from red r g b /.6);
 }
+
 body, input {
-  font-family: var(--font-label);
+    font-family: var(--font-label);
 }
 
 *, *:before, *:after {
-  box-sizing: border-box;
+    box-sizing: border-box;
+    margin: 0;
+}
+
+button {
+    --bg: var(--background);
+    --fg: var(--foreground);
+    cursor: pointer;
+    background: var(--bg);
+    padding: .5rem 1rem;
+    outline: none;
+    border: 2px solid var(--fg);
+    color: var(--fg);
+    transition: all 200ms ease-in-out;
+
+    &:hover {
+        background: contrast-color(var(--bg));
+        color: contrast-color(var(--fg));
+        box-shadow: var(--shadow-btn);
+        border-color: contrast-color(var(--fg));
+    }
+
+}
+
+.dull {
+    color: rgba(from var(--foreground) r g b / .6);
+}
+
+a {
+    all: unset;
 }

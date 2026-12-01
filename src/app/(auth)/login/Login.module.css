@@ -5,36 +5,61 @@
     place-items: center;
 
     .form_container {
-        display:flex;
-        flex-direction:column;
+        display: flex;
+        flex-direction: column;
         min-width: 300px;
         max-width: 400px;
         border: 1px solid var(--foreground);
         padding: 2rem 2rem;
         box-shadow: var(--shadow);
 
+        .error {
+            color: var(--error);
+        }
+
         h1 {
             font-size: 2rem;
             text-align: center;
             line-height: 0;
         }
+        .link_out {
+            display: flex;
+            gap:.3rem;
+            justify-content: center;
+
+            a {
+                color:var(--foreground);
+
+                &:hover {
+                    color: rgba(from var(--foreground) r g b /.7)
+                }
+            }
+        }
         .form {
-            display:flex;
-            flex-direction:column;
+            display: flex;
+            flex-direction: column;
             width: 100%;
-            gap:1rem;
+            gap: 1rem;
 
             label {
-                display: flex;flex-direction: column;
+                display: flex;
+                flex-direction: column;
 
                 input {
                     outline: none;
                     padding: .5rem 1rem;
-                    background-color: var(--background);
+                    background-color: var(--input-background);
                     color: var(--foreground);
                     border: 1px solid var(--foreground);
 
+                    &:-webkit-autofill {
+                        -webkit-text-fill-color: var(--foreground);
+                        transition: background-color 500ms ease-in-out;
+                        box-shadow: 0 0 0 1000px var(--background) inset;
+
+                    }
                 }
+
             }
 
             input[type=submit] {

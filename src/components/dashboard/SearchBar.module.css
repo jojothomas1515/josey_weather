@@ -1,0 +1,95 @@
+.search_bar {
+    display: flex;
+    align-items: center;
+    padding: 5px 10px;
+    width: 90%;
+    margin: 0 auto;
+
+    anchor-name: --search-bar;
+
+    .search_container {
+        display: flex;
+        align-items: center;
+        gap: .1rem;
+        border: 2px solid var(--foreground);
+        padding: .1rem .1rem;
+        width: 100%;
+
+        input {
+            width: 100%;
+            background: transparent;
+            border: none;
+            outline: none;
+            font-size: 1rem;
+
+            color: var(--foreground);
+            caret-color: var(--foreground);
+        }
+
+        .search_icon {
+            cursor: pointer;
+            font-size: 1.4rem;
+
+            rect {
+                fill: transparent;
+                stroke-width: 2;
+                stroke: none;
+            }
+
+            * {
+                stroke: var(--foreground);
+            }
+        }
+    }
+
+    .result {
+        position: absolute;
+        position-anchor: --search-bar;
+        position-area: bottom span-all;
+        background-color: var(--background);
+        border: var(--border-bold);
+        width: 90%;
+        padding: .5rem .3rem;
+        max-height: 50vh;
+        overflow-y: auto;
+        scrollbar-width:none;
+        gap: .3rem;
+        display: flex;
+        flex-direction: column;
+
+
+        .event_item {
+            display: flex;
+            gap: 1rem;
+            border: 1px solid var(--foreground);
+            padding: 0.5rem;
+            align-items: center;
+
+            &:hover {
+                background-color: rgba(from var(--foreground) r g b / .1);
+                cursor: pointer;
+            }
+
+            .event_item_details_con {
+                display: flex;
+                justify-content: space-between;
+
+                width: 100%;
+                .sub {
+                    display: flex;
+                    flex-direction: column;
+                    align-items: end;
+
+                    span {
+                    font-size: .9rem;
+
+                        &:last-child {
+                            font-size: .8rem;
+                        }
+                }
+                }
+            }
+
+        }
+    }
+}

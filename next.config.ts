@@ -5,6 +5,11 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   allowedDevOrigins: ["192.168.1.190"],
+  images: {
+    remotePatterns: [
+      {hostname: "*"}
+    ]
+  }
 };
 
 export default nextConfig;
