@@ -12,7 +12,7 @@
         align-items: center;
         gap: .1rem;
         border: 2px solid var(--foreground);
-        padding: .1rem .1rem;
+        /*padding: .1rem .1rem;*/
         width: 100%;
 
         input {
@@ -43,13 +43,15 @@
     }
 
     .result {
+
         position: absolute;
         position-anchor: --search-bar;
         position-area: bottom span-all;
         background-color: var(--background);
         border: var(--border-bold);
         width: 90%;
-        padding: .5rem .3rem;
+        /*padding: .5rem .3rem;*/
+        padding: 2rem;
         max-height: 50vh;
         overflow-y: auto;
         scrollbar-width:none;

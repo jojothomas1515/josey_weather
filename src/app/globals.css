@@ -33,6 +33,10 @@ body {
     --border-bold: 2px solid rgba(from var(--foreground) r g b / 1);
 
     --error: rgba(from red r g b /.6);
+
+    --dull: rgba(from var(--foreground) r g b / .6);
+    --surface-red: rgba(from red r g b / .6);
+    --surface-green: rgba(from green r g b / .6);
 }
 
 body, input {

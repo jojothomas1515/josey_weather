@@ -1,11 +1,12 @@
-"use client"
-import Image from "next/image";
 import styles from "./Home.module.css";
 import Link from "next/link";
+import { Suspense } from "react";
+import RedirectAuthenticated from "@/components/auth/RedirectAuthenticated";
 
 export default function Home() {
     return (
-        <main className={styles.main}>
+        <Suspense fallback={<main className={styles.main} />}>
+        <RedirectAuthenticated><main className={styles.main}>
             <div className={styles.con}>
                 <h1>Joey</h1>
                 <h1>Weather</h1>
@@ -17,6 +18,7 @@ export default function Home() {
 
                 </div>
             </div>
-        </main>
+        </main></RedirectAuthenticated>
+        </Suspense>
     );
 }

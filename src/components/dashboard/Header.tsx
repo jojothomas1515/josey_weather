@@ -1,12 +1,13 @@
 "use client"
 import styles from "./Header.module.css";
 import {ProfileIcon} from "@/icons/ProfileIcon";
+import Link from "next/link";
 
 
 export function Header() {
     return <header className={styles.header}>
         <div className={styles.logo}>
-            <h1>JOEY</h1>
+            <Link href="/dashboard" aria-label="Joey dashboard home"><h1>JOEY</h1></Link>
         </div>
         <nav className={styles.nav}>
 

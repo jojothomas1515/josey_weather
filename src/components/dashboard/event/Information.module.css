@@ -1,0 +1,46 @@
+.information {
+    display: flex;
+    flex-direction: column;
+    gap: 1.75rem;
+    padding: 1rem;
+    min-width: 0;
+}
+
+.heading { display: flex; align-items: center; gap: 1.25rem; min-width: 0; }
+.image, .skeletonImage { width: 100px; height: 100px; flex: 0 0 100px; border-radius: 1rem; overflow: hidden; }
+.image img { width: 100%; height: 100%; object-fit: cover; }
+.title { min-width: 0; }
+.title h1 { margin: .4rem 0 0; font-size: clamp(1.5rem, 3vw, 2.5rem); }
+.super { color: var(--dull); }
+.describe h2, .markets h2 { margin: 0 0 .75rem; font-size: 1.1rem; }
+.content { margin: 0; line-height: 1.65; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden; overflow-wrap: anywhere; }
+.expanded { display: block; overflow: visible; }
+.links { color: var(--primary, #7c6cf2); }
+.toggle { margin-top: .5rem; padding: 0; border: 0; background: none; color: var(--primary, #7c6cf2); font: inherit; font-weight: 600; cursor: pointer; }
+.markets { min-width: 0; }
+.marketList { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: .75rem; }
+.market { min-width: 0; padding: 1rem; border: 1px solid var(--border, rgba(128,128,128,.25)); border-radius: .85rem; }
+.market h3 { margin: 0 0 .75rem; font-size: 1rem; }
+.outcomes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+.outcome { display: flex; justify-content: space-between; gap: .5rem; padding: .65rem .75rem; border-radius: .6rem; background: var(--surface, rgba(128,128,128,.1)); }
+.yes { background: var(--surface-green); }
+.no { background: var(--surface-red, #fee2e2); }
+.empty { color: var(--dull); }
+
+.skeleton { pointer-events: none; }
+.shimmer { display: block; position: relative; overflow: hidden; border-radius: .45rem; background: rgba(128,128,128,.16); }
+.shimmer::after { content: ""; position: absolute; inset: 0; transform: translateX(-100%); background: linear-gradient(90deg, transparent, rgba(255,255,255,.32), transparent); animation: shimmer 1.5s infinite; }
+.skeletonTitle { display: flex; flex-direction: column; gap: .75rem; width: min(560px, 70%); }
+.skeletonTitle span:first-child { width: 7rem; height: .75rem; }
+.skeletonTitle span:last-child { width: 100%; height: 2rem; }
+.skeletonDescription { display: flex; flex-direction: column; gap: .65rem; }
+.skeletonDescription span { height: .9rem; }
+.skeletonDescription span:last-child { width: 72%; }
+.skeletonMarkets { display: flex; flex-direction: column; gap: .75rem; }
+.skeletonLabel { width: 11rem; height: 1.25rem; }
+.skeletonMarket { display: flex; justify-content: space-between; gap: 1rem; padding: 1rem; border: 1px solid var(--border, rgba(128,128,128,.25)); border-radius: .85rem; }
+.skeletonMarket span:first-child { width: 40%; height: 1rem; }
+.skeletonMarket span:last-child { width: 30%; height: 1rem; }
+@keyframes shimmer { to { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) { .shimmer::after { animation: none; } }
+@media (max-width: 520px) { .heading { align-items: flex-start; gap: .9rem; } .image, .skeletonImage { width: 72px; height: 72px; flex-basis: 72px; } .outcome { flex-direction: column; } }
