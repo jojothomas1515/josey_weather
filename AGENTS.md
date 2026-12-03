@@ -19,4 +19,5 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Use the repository's package manager, pnpm (`pnpm-lock.yaml` and `packageManager` specify it). Available project checks are `pnpm lint` and `pnpm build`; run the relevant check after code changes and report any failures.
 - Preserve strict TypeScript settings. Prefer explicit types for component props, action results, and external data over `any`.
 - components should be in the src/components directory
+- all zod schema should be in src/validators directory
 

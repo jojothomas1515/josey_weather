@@ -1,8 +1,20 @@
+import {Suspense} from "react";
 import {Header} from "@/components/dashboard/Header";
+import {getCurrentSession} from "@/lib/get-current-session";
+import {redirect} from "next/navigation";
 
-export default async function DashboardLayout({children}: LayoutProps<"/dashboard">) {
+async function AuthenticatedDashboard({children}: {children: React.ReactNode}) {
+    const session = await getCurrentSession();
+    if (!session) redirect("/login");
+
     return <>
-        <Header/>
+        <Header name={session.user.name} email={session.user.email}/>
         {children}
     </>
+}
+
+export default function DashboardLayout({children}: LayoutProps<"/dashboard">) {
+    return <Suspense fallback={<main aria-busy="true" aria-label="Loading dashboard" />}>
+        <AuthenticatedDashboard>{children}</AuthenticatedDashboard>
+    </Suspense>;
 }

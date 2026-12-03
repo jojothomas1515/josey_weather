@@ -4,6 +4,11 @@
 .heading h1 { font-size: clamp(2.3rem, 5vw, 3.5rem); letter-spacing: -.05em; line-height: 1; }
 .heading > p:last-child { margin-top: .7rem; color: var(--dull); }
 .notice { margin-bottom: 1.5rem; padding: .85rem 1rem; border: var(--border); border-radius: .8rem; background: var(--surface); color: var(--dull); font-size: .88rem; }
+.tabs { display: flex; gap: .35rem; width: fit-content; max-width: 100%; margin: 0 0 1.25rem; padding: .3rem; border: var(--border); border-radius: .85rem; background: var(--surface); }
+.tabs button { min-height: 2.6rem; padding: .55rem .9rem; border: 0; border-radius: .6rem; background: transparent; color: var(--dull); font: inherit; font-size: .88rem; font-weight: 600; cursor: pointer; }
+.tabs button:hover { color: var(--foreground); }
+.tabs .activeTab { background: var(--background); color: var(--foreground); box-shadow: 0 2px 8px rgba(from var(--foreground) r g b / .08); }
+.tabs button:focus-visible { outline: 2px solid var(--foreground); outline-offset: 2px; }
 .section { margin-top: 1rem; padding: clamp(1.2rem, 3vw, 1.8rem); border: var(--border); border-radius: 1.2rem; background: var(--background); box-shadow: 0 8px 30px rgba(from var(--foreground) r g b / .035); }
 .sectionHeading { display: flex; align-items: flex-start; gap: .85rem; margin-bottom: 1.5rem; }
 .step { display: grid; width: 2.25rem; height: 2.25rem; flex: 0 0 2.25rem; place-items: center; border: var(--border); border-radius: .7rem; color: var(--dull); font-size: .75rem; font-weight: 700; }
@@ -19,4 +24,7 @@
 .formFooter span { color: var(--dull); font-size: .8rem; line-height: 1.4; }
 .formFooter button { flex: 0 0 auto; min-height: 2.6rem; padding: .6rem 1rem; border: 0; border-radius: .7rem; background: var(--foreground); color: var(--background); font-size: .88rem; font-weight: 600; transition: opacity 150ms ease, transform 150ms ease; }
 .formFooter button:hover { opacity: .85; transform: translateY(-1px); }
+.formFooter button:disabled { cursor: wait; opacity: .65; transform: none; }
+.formMessage { grid-column: 1 / -1; color: var(--foreground); font-size: .88rem; line-height: 1.5; }
+.formError { color: var(--error); }
 @media (max-width: 600px) { .page { padding: 2rem 1rem; } .form { grid-template-columns: 1fr; } .full, .formFooter { grid-column: 1; } .formFooter { align-items: flex-start; flex-direction: column; } }

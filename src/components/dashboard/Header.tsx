@@ -4,7 +4,7 @@ import {ProfileIcon} from "@/icons/ProfileIcon";
 import Link from "next/link";
 
 
-export function Header() {
+export function Header({name, email}: {name: string; email: string}) {
     return <header className={styles.header}>
         <div className={styles.logo}>
             <Link href="/dashboard" aria-label="Joey dashboard home"><h1>JOEY</h1></Link>
@@ -26,6 +26,10 @@ export function Header() {
                                                         }/>
 
             <div className={styles.profile_menu}>
+                <div className={styles.profile_details}>
+                    <p className={styles.profile_name} title={name}>{name}</p>
+                    <p className={styles.profile_email} title={email}>{email}</p>
+                </div>
                 <Link href="/dashboard/settings">Settings</Link>
                 <button>Logout
                 </button>

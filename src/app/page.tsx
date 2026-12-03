@@ -13,7 +13,6 @@ export default function Home() {
                 <p>To continue please login</p>
                 <div className={styles.action_con}>
                     <Link href={"/login"}>Login</Link>
-                    <Link href={"/dashboard"}>Dashboard</Link>
                     <Link href={"/register"}>Signup</Link>
 
                 </div>

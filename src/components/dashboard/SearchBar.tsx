@@ -1,18 +1,31 @@
 "use client"
 import styles from "./SearchBar.module.css"
 import {SearchIcon} from "@/icons/SearchIcon";
-import {useEffect, useRef, useState} from "react";
+import {useCallback, useEffect, useRef, useState} from "react";
 import publicClient from "@/services/polymarket"
 import {Event} from "@polymarket/client"
 import Image from "next/image"
 import Link from "next/link";
 
 
-export function SearchBar({className}: { className?: string }) {
+export function SearchBar({className, initialQuery = "temperature"}: { className?: string; initialQuery?: string }) {
 
     const [searchItems, setSearchItems] = useState<Event[]>([])
     const [open, setOpen] = useState<boolean>(false)
+    const [query, setQuery] = useState(initialQuery)
     const searchRef = useRef<HTMLDivElement>(null);
+    const searchRequestId = useRef(0);
+
+    const updateSearchItems = useCallback(async (search: string) => {
+        const requestId = ++searchRequestId.current;
+        const page = publicClient.searchMarket(search);
+        const data = await page.firstPage();
+        if (requestId === searchRequestId.current) setSearchItems(data.items.events);
+    }, []);
+
+    useEffect(() => {
+        if (initialQuery.trim()) void updateSearchItems(initialQuery);
+    }, [initialQuery, updateSearchItems]);
 
     function handleClick(e: PointerEvent) {
         if (searchRef.current) {
@@ -28,21 +41,21 @@ export function SearchBar({className}: { className?: string }) {
         return (() => {
             document.removeEventListener("click", handleClick)
         })
-    })
+    }, [])
 
     return <div className={`${styles.search_bar} ${className}`} ref={searchRef} onFocus={() => setOpen(true)}>
         <div className={styles.search_container}>
-            <input type="text" onChange={async (event) => {
-                if (!open) setOpen(true);
-                if (event.target.value === "") {
+            <input type="text" value={query} onChange={(event) => {
+                const value = event.target.value;
+                setQuery(value);
+                if (!value.trim()) {
+                    searchRequestId.current += 1;
                     setSearchItems([]);
                     setOpen(false);
                     return;
                 }
-
-                const page = publicClient.searchMarket(event.target.value);
-                const data = await page.firstPage();
-                setSearchItems(data.items.events)
+                setOpen(true);
+                void updateSearchItems(value);
             }}/>
             <SearchIcon className={styles.search_icon}/>
         </div>
@@ -70,4 +83,10 @@ export function SearchBar({className}: { className?: string }) {
             </div>
         }
     </div>
+}
+
+export function SearchBarSkeleton() {
+    return <div className={styles.search_bar} aria-label="Loading Explore search" aria-busy="true">
+        <div className={styles.search_container}><span className={styles.searchPlaceholder}>Loading Explore search…</span></div>
+    </div>;
 }

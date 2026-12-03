@@ -3,6 +3,7 @@
 .search_container:focus-within { border-color: rgba(from var(--foreground) r g b / .48); box-shadow: 0 10px 36px rgba(from var(--foreground) r g b / .1); }
 .search_container input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--foreground); font-size: 1rem; }
 .search_container input::placeholder { color: var(--dull); }
+.searchPlaceholder { color: var(--dull); font-size: .9rem; }
 .search_icon { flex: 0 0 auto; width: 1.4rem; height: 1.4rem; cursor: pointer; }
 .search_icon rect { fill: transparent; stroke-width: 2; stroke: none; }
 .search_icon * { stroke: var(--dull); }

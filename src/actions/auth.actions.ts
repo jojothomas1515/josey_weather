@@ -5,11 +5,12 @@ import {ZodError} from "zod";
 import {redirect} from "next/navigation";
 import {APIError, BetterAuthError} from "better-auth";
 
-export async function loginUser(state: any, payload: FormData) {
+type AuthActionState = {error: string | null};
+
+export async function loginUser(_state: AuthActionState, payload: FormData): Promise<AuthActionState> {
     try {
         const data = LoginSchema.parse(Object.fromEntries(payload.entries()));
-        console.log("trying to login user");
-        const res = await auth.api.signInEmail({body: {email: data.email, password: data.password, rememberMe: true}});
+        await auth.api.signInEmail({body: {email: data.email, password: data.password, rememberMe: true}});
     } catch (error) {
         if (error instanceof ZodError) {
             return {error: error.issues[0].message};
@@ -20,13 +21,13 @@ export async function loginUser(state: any, payload: FormData) {
         }
         return {error: "An error occurred, please try again."};
     }
-    return redirect("/");
+    return redirect("/dashboard");
 }
 
-export async function signupUser(state: any, formData: FormData) {
+export async function signupUser(_state: AuthActionState, formData: FormData): Promise<AuthActionState> {
     try {
         const data = SignupSchema.parse(Object.fromEntries(formData.entries()));
-        const res = await auth.api.signUpEmail({
+        await auth.api.signUpEmail({
             body: {
                 name: data.name,
                 email: data.email,
@@ -34,7 +35,6 @@ export async function signupUser(state: any, formData: FormData) {
                 rememberMe: true,
             }
         })
-        console.log("created user");
     } catch (error) {
         if (error instanceof ZodError) {
             return {error: error.issues[0].message};
