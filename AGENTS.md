@@ -18,3 +18,5 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Database schema definitions live in `src/db/schema`, with Drizzle configuration in `drizzle.config.ts` and generated migration artifacts in `drizzle/`. Follow the repository's Drizzle workflow and inspect the existing schema and migration history before changing database structure; do not hand-edit generated snapshots.
 - Use the repository's package manager, pnpm (`pnpm-lock.yaml` and `packageManager` specify it). Available project checks are `pnpm lint` and `pnpm build`; run the relevant check after code changes and report any failures.
 - Preserve strict TypeScript settings. Prefer explicit types for component props, action results, and external data over `any`.
+- components should be in the src/components directory
+

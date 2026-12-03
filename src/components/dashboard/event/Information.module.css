@@ -15,11 +15,11 @@
 .describe h2, .markets h2 { margin: 0 0 .75rem; font-size: 1.1rem; }
 .content { margin: 0; line-height: 1.65; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden; overflow-wrap: anywhere; }
 .expanded { display: block; overflow: visible; }
-.links { color: var(--primary, #7c6cf2); }
-.toggle { margin-top: .5rem; padding: 0; border: 0; background: none; color: var(--primary, #7c6cf2); font: inherit; font-weight: 600; cursor: pointer; }
+.links { color: var(--foreground); text-decoration: underline; text-decoration-color: var(--dull); text-underline-offset: 3px; }
+.toggle { margin-top: .5rem; padding: 0; border: 0; background: none; color: var(--foreground); font: inherit; font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .markets { min-width: 0; }
 .marketList { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: .75rem; }
-.market { min-width: 0; padding: 1rem; border: 1px solid var(--border, rgba(128,128,128,.25)); border-radius: .85rem; }
+.market { min-width: 0; padding: 1rem; border: var(--border); border-radius: .85rem; background: var(--background); box-shadow: 0 8px 28px rgba(from var(--foreground) r g b / .04); }
 .market h3 { margin: 0 0 .75rem; font-size: 1rem; }
 .outcomes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
 .outcome { display: flex; justify-content: space-between; gap: .5rem; padding: .65rem .75rem; border-radius: .6rem; background: var(--surface, rgba(128,128,128,.1)); }
@@ -38,7 +38,7 @@
 .skeletonDescription span:last-child { width: 72%; }
 .skeletonMarkets { display: flex; flex-direction: column; gap: .75rem; }
 .skeletonLabel { width: 11rem; height: 1.25rem; }
-.skeletonMarket { display: flex; justify-content: space-between; gap: 1rem; padding: 1rem; border: 1px solid var(--border, rgba(128,128,128,.25)); border-radius: .85rem; }
+.skeletonMarket { display: flex; justify-content: space-between; gap: 1rem; padding: 1rem; border: var(--border); border-radius: .85rem; }
 .skeletonMarket span:first-child { width: 40%; height: 1rem; }
 .skeletonMarket span:last-child { width: 30%; height: 1rem; }
 @keyframes shimmer { to { transform: translateX(100%); } }

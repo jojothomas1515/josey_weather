@@ -1,0 +1,39 @@
+.page { width: min(100%, 1180px); min-height: calc(100vh - 4.5rem); margin: 0 auto; padding: clamp(2.5rem, 7vh, 5rem) 1.5rem 4rem; }
+.heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; margin-bottom: 1.5rem; }
+.eyebrow { margin-bottom: .55rem; color: var(--dull); font-size: .75rem; font-weight: 700; letter-spacing: .15em; text-transform: uppercase; }
+.heading h1 { font-size: clamp(2.4rem, 5vw, 3.5rem); letter-spacing: -.05em; line-height: 1; }
+.heading p:last-child { margin-top: .65rem; color: var(--dull); }
+.demoBadge { display: inline-flex; align-items: center; gap: .45rem; padding: .5rem .75rem; border: var(--border); border-radius: 999px; color: var(--dull); font-size: .78rem; white-space: nowrap; }
+.demoBadge > span, .status > span { width: .45rem; height: .45rem; border-radius: 50%; background: #d99c35; }
+.notice { padding: .85rem 1rem; border: var(--border); border-radius: .8rem; background: var(--surface); color: var(--dull); font-size: .88rem; line-height: 1.5; }
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .8rem; margin: 1.25rem 0 2.5rem; }
+.stats > div { display: flex; flex-direction: column; gap: .5rem; padding: 1rem; border: var(--border); border-radius: .9rem; background: var(--background); }
+.stats span { color: var(--dull); font-size: .8rem; }
+.stats strong { font-size: clamp(1.2rem, 3vw, 1.65rem); letter-spacing: -.03em; }
+.trades { margin-top: 1rem; }
+.listHeading { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
+.listHeading h2 { font-size: 1.25rem; letter-spacing: -.025em; }
+.listHeading span { color: var(--dull); font-size: .85rem; }
+.list { display: flex; flex-direction: column; gap: .9rem; }
+.trade { padding: clamp(1rem, 3vw, 1.4rem); border: var(--border); border-radius: 1.1rem; background: var(--background); box-shadow: 0 8px 30px rgba(from var(--foreground) r g b / .04); }
+.tradeTop { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+.tradeTitle { display: flex; align-items: flex-start; gap: .8rem; min-width: 0; }
+.tradeTitle h3 { font-size: 1rem; line-height: 1.4; }
+.tradeTitle p { margin-top: .2rem; color: var(--dull); font-size: .85rem; }
+.outcome { flex: 0 0 auto; padding: .35rem .65rem; border-radius: 999px; font-size: .72rem; font-weight: 700; }
+.yes { background: var(--surface-green); }
+.no { background: var(--surface-red); }
+.status { display: inline-flex; flex: 0 0 auto; align-items: center; gap: .4rem; padding: .4rem .65rem; border: var(--border); border-radius: 999px; color: var(--dull); font-size: .7rem; font-weight: 700; letter-spacing: .05em; }
+.status > span { background: #48a66a; }
+.progressBlock { margin-top: 1.2rem; }
+.progressMeta { display: flex; justify-content: space-between; margin-bottom: .45rem; color: var(--dull); font-size: .78rem; }
+.progressMeta strong { color: var(--foreground); }
+.progressTrack { height: .45rem; overflow: hidden; border-radius: 999px; background: var(--surface); }
+.progressTrack > span { display: block; height: 100%; border-radius: inherit; background: var(--foreground); transition: width 250ms ease; }
+.orderDetails { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .75rem; margin-top: 1.2rem; }
+.orderDetails > div { display: flex; flex-direction: column; gap: .3rem; min-width: 0; }
+.orderDetails span { color: var(--dull); font-size: .72rem; }
+.orderDetails strong { overflow: hidden; font-size: .88rem; text-overflow: ellipsis; white-space: nowrap; }
+.tradeFooter { display: flex; justify-content: space-between; gap: .75rem; margin-top: 1.1rem; padding-top: .8rem; border-top: var(--border); color: var(--dull); font-size: .73rem; }
+@media (max-width: 760px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .orderDetails { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .page { padding: 2rem 1rem; } .heading { align-items: flex-start; flex-direction: column; } .tradeTop { flex-direction: column; } .tradeFooter { flex-direction: column; } }

@@ -1,0 +1,22 @@
+.page { width: min(100%, 900px); margin: 0 auto; padding: clamp(2rem, 6vw, 4.5rem) 1.5rem; }
+.heading { margin-bottom: 2rem; }
+.eyebrow { margin-bottom: .5rem; color: var(--dull); font-size: .75rem; font-weight: 700; letter-spacing: .15em; text-transform: uppercase; }
+.heading h1 { font-size: clamp(2.3rem, 5vw, 3.5rem); letter-spacing: -.05em; line-height: 1; }
+.heading > p:last-child { margin-top: .7rem; color: var(--dull); }
+.notice { margin-bottom: 1.5rem; padding: .85rem 1rem; border: var(--border); border-radius: .8rem; background: var(--surface); color: var(--dull); font-size: .88rem; }
+.section { margin-top: 1rem; padding: clamp(1.2rem, 3vw, 1.8rem); border: var(--border); border-radius: 1.2rem; background: var(--background); box-shadow: 0 8px 30px rgba(from var(--foreground) r g b / .035); }
+.sectionHeading { display: flex; align-items: flex-start; gap: .85rem; margin-bottom: 1.5rem; }
+.step { display: grid; width: 2.25rem; height: 2.25rem; flex: 0 0 2.25rem; place-items: center; border: var(--border); border-radius: .7rem; color: var(--dull); font-size: .75rem; font-weight: 700; }
+.sectionHeading h2 { font-size: 1.15rem; letter-spacing: -.02em; }
+.sectionHeading p { margin-top: .25rem; color: var(--dull); font-size: .9rem; line-height: 1.5; }
+.form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.form label { display: flex; min-width: 0; flex-direction: column; gap: .45rem; font-size: .88rem; font-weight: 600; }
+.form label input, .form label select { width: 100%; min-height: 2.9rem; padding: .7rem .8rem; border: var(--border-bold); border-radius: .7rem; outline: 0; background: var(--input-background); color: var(--foreground); font-weight: 400; transition: border-color 160ms ease, box-shadow 160ms ease; }
+.form label input::placeholder { color: var(--dull); }
+.form label input:focus, .form label select:focus { border-color: rgba(from var(--foreground) r g b / .5); box-shadow: 0 0 0 3px rgba(from var(--foreground) r g b / .08); }
+.full { grid-column: 1 / -1; }
+.formFooter { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: .25rem; }
+.formFooter span { color: var(--dull); font-size: .8rem; line-height: 1.4; }
+.formFooter button { flex: 0 0 auto; min-height: 2.6rem; padding: .6rem 1rem; border: 0; border-radius: .7rem; background: var(--foreground); color: var(--background); font-size: .88rem; font-weight: 600; transition: opacity 150ms ease, transform 150ms ease; }
+.formFooter button:hover { opacity: .85; transform: translateY(-1px); }
+@media (max-width: 600px) { .page { padding: 2rem 1rem; } .form { grid-template-columns: 1fr; } .full, .formFooter { grid-column: 1; } .formFooter { align-items: flex-start; flex-direction: column; } }

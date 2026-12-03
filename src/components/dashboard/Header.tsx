@@ -10,7 +10,7 @@ export function Header() {
             <Link href="/dashboard" aria-label="Joey dashboard home"><h1>JOEY</h1></Link>
         </div>
         <nav className={styles.nav}>
-
+            <Link href="/dashboard/trades">Trades</Link>
         </nav>
         <div className={styles.profile} data-open={"true"}>
             <ProfileIcon className={styles.profile_icon} onClick={
@@ -26,7 +26,7 @@ export function Header() {
                                                         }/>
 
             <div className={styles.profile_menu}>
-                <button>Settings</button>
+                <Link href="/dashboard/settings">Settings</Link>
                 <button>Logout
                 </button>
             </div>
