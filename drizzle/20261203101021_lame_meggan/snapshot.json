@@ -1,0 +1,161 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "6b15b2d2-cc4e-48b0-9b87-5ebdd44c7273",
+  "prevIds": [
+    "466ce892-6f82-4209-a1fb-b453b2fe2fb2"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "polymarket_credentials"
+      ],
+      "writes": [
+        "s|tbl|public.polymarket_credentials",
+        "n|tbl|public.polymarket_credentials",
+        "e|tbl|public.polymarket_credentials",
+        "n|rel|public.polymarket_credentials",
+        "n|type|public.polymarket_credentials",
+        "n|rel|public.polymarket_credentials_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "polymarket_credentials"
+      ],
+      "writes": [
+        "s|fk|public.polymarket_credentials.polymarket_credentials_user_id_user_id_fkey",
+        "n|fk|public.polymarket_credentials.polymarket_credentials_user_id_user_id_fkey",
+        "e|fk|public.polymarket_credentials.polymarket_credentials_user_id_user_id_fkey",
+        "n|con|public.polymarket_credentials.polymarket_credentials_user_id_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.polymarket_credentials",
+        "n|sch|public",
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|col|public.polymarket_credentials.user_id",
+        "n|col|public.user.id",
+        "e|uniqueness|public.user.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "polymarket_credentials",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "polymarket_credentials",
+        "name": "user_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "polymarket_credentials",
+        "name": "api_key",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "polymarket_credentials",
+        "name": "secret",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "polymarket_credentials",
+        "name": "passphrase",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "polymarket_credentials",
+        "name": "polymarket_credentials_user_id_user_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "user_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "user",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "polymarket_credentials",
+        "name": "polymarket_credentials_pkey",
+        "columns": [
+          "user_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}
