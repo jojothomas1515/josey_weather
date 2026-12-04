@@ -4,7 +4,12 @@ import {ProfileIcon} from "@/icons/ProfileIcon";
 import Link from "next/link";
 
 
-export function Header({name, email}: {name: string; email: string}) {
+export function Header({name, email, polymarketBalance, balanceStatus}: {
+    name: string;
+    email: string;
+    polymarketBalance: string | null;
+    balanceStatus: "ready" | "not-configured" | "signer-required" | "unavailable";
+}) {
     return <header className={styles.header}>
         <div className={styles.logo}>
             <Link href="/dashboard" aria-label="Joey dashboard home"><h1>JOEY</h1></Link>
@@ -12,6 +17,12 @@ export function Header({name, email}: {name: string; email: string}) {
         <nav className={styles.nav}>
             <Link href="/dashboard/trades">Trades</Link>
         </nav>
+        <div className={styles.balance}>
+            <span>Polymarket balance</span>
+            {polymarketBalance !== null
+                ? <strong>${Number(polymarketBalance).toFixed(2)}</strong>
+                : <Link href="/dashboard/settings">{balanceStatus === "unavailable" ? "Unavailable · Settings" : "Set up in Settings"}</Link>}
+        </div>
         <div className={styles.profile} data-open={"true"}>
             <ProfileIcon className={styles.profile_icon} onClick={
                                                             async (event) => {

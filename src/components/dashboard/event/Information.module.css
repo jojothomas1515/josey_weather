@@ -22,7 +22,10 @@
 .market { min-width: 0; padding: 1rem; border: var(--border); border-radius: .85rem; background: var(--background); box-shadow: 0 8px 28px rgba(from var(--foreground) r g b / .04); }
 .market h3 { margin: 0 0 .75rem; font-size: 1rem; }
 .outcomes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
-.outcome { display: flex; justify-content: space-between; gap: .5rem; padding: .65rem .75rem; border-radius: .6rem; background: var(--surface, rgba(128,128,128,.1)); }
+.outcome { display: flex; justify-content: space-between; gap: .5rem; padding: .65rem .75rem; border: 0; border-radius: .6rem; color: var(--foreground); font: inherit; text-align: left; background: var(--surface, rgba(128,128,128,.1)); cursor: pointer; transition: filter 150ms ease, transform 150ms ease; }
+.outcome:hover:not(:disabled) { filter: brightness(.96); transform: translateY(-1px); }
+.outcome:disabled { cursor: not-allowed; opacity: .55; }
+.outcome:focus-visible { outline: 2px solid var(--foreground); outline-offset: 2px; }
 .yes { background: var(--surface-green); }
 .no { background: var(--surface-red, #fee2e2); }
 .empty { color: var(--dull); }

@@ -8,4 +8,5 @@ export const polymarketCredentials = pgTable("polymarket_credentials", {
     apiKey: text("api_key").notNull(),
     secret: text("secret").notNull(),
     passphrase: text("passphrase").notNull(),
+    privateKey: text("private_key"),
 });

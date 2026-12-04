@@ -1,0 +1,1 @@
+ALTER TABLE "polymarket_credentials" ADD COLUMN "private_key" text;

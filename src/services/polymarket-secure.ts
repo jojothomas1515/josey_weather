@@ -1,15 +1,28 @@
 import "server-only";
 
 import {
+    AssetType,
     createSecureClient,
+    OrderSide,
+    OrderType,
     type SecureClient,
     type SecureClientOptions,
 } from "@polymarket/client";
 import { privateKey as createPrivateKeySigner } from "@polymarket/client/viem";
+import { fetchBalanceAllowance } from "@polymarket/client/actions";
+import { formatUnits } from "viem";
 
 type OptionsWithoutSigner<T> = T extends { signer: unknown } ? Omit<T, "signer"> : never;
 type PolyMarketSecureOptions = OptionsWithoutSigner<SecureClientOptions>;
 type ApiCredentials = Awaited<ReturnType<typeof createSecureClient>>["credentials"];
+type OrderResponse = Awaited<ReturnType<SecureClient["placeMarketOrder"]>>;
+
+export function toPolymarketApiCredentials(credentials: { key: string; secret: string; passphrase: string }): ApiCredentials {
+    return {
+        ...credentials,
+        key: credentials.key as ApiCredentials["key"],
+    };
+}
 
 /** Authenticated Polymarket client service. Keep instances on the server. */
 export class PolyMarketSecure {
@@ -48,5 +61,49 @@ export class PolyMarketSecure {
     async deriveOrCreateApiCredentials(privateKey: string): Promise<ApiCredentials> {
         const client = await this.connect(privateKey);
         return client.credentials;
+    }
+
+    async getCollateralBalance(privateKey: string): Promise<string> {
+        const client = await this.connect(privateKey);
+        const result = await fetchBalanceAllowance(client, { assetType: AssetType.COLLATERAL });
+        return formatUnits(BigInt(result.balance), 6);
+    }
+
+    async getBuyPrice(privateKey: string, assetId: string): Promise<string> {
+        const client = await this.connect(privateKey);
+        return client.fetchPrice({ assetId, side: OrderSide.BUY });
+    }
+
+    async placeMarketOrder(privateKey: string, assetId: string, amount: number): Promise<OrderResponse> {
+        const client = await this.connect(privateKey);
+        return client.placeMarketOrder({
+            assetId,
+            amount,
+            side: OrderSide.BUY,
+            orderType: OrderType.FOK,
+        });
+    }
+
+    async placeMarketableLimitOrder(
+        privateKey: string,
+        assetId: string,
+        amount: number,
+        buyPrice: number,
+    ): Promise<OrderResponse> {
+        if (!Number.isFinite(buyPrice) || buyPrice <= 0 || buyPrice >= 1) {
+            throw new Error("A current buy quote is unavailable for this outcome.");
+        }
+
+        const maxPrice = Math.round((buyPrice + 0.01) * 10_000) / 10_000;
+        if (maxPrice > 1) throw new Error("The one-cent price cap exceeds the maximum outcome price.");
+
+        const client = await this.connect(privateKey);
+        return client.placeMarketOrder({
+            assetId,
+            amount,
+            maxPrice,
+            side: OrderSide.BUY,
+            orderType: OrderType.FOK,
+        });
     }
 }

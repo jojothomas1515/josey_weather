@@ -17,6 +17,10 @@
 .nav { display: flex; align-items: center; gap: .4rem; margin-left: auto; margin-right: 1rem; }
 .nav a { padding: .55rem .8rem; border-radius: 999px; color: var(--dull); font-size: .9rem; transition: color 150ms ease, background 150ms ease; }
 .nav a:hover { background: var(--surface); color: var(--foreground); }
+.balance { display: flex; flex-direction: column; gap: .1rem; margin-right: 1rem; text-align: right; }
+.balance span { color: var(--dull); font-size: .68rem; }
+.balance strong { font-size: .9rem; font-variant-numeric: tabular-nums; }
+.balance a { color: var(--dull); font-size: .75rem; text-decoration: underline; text-underline-offset: 2px; }
 .profile { position: relative; }
 .profile_icon { width: 2.5rem; height: 2.5rem; padding: .35rem; border: var(--border); border-radius: 50%; cursor: pointer; transition: background 160ms ease; }
 .profile_icon:hover { background: var(--surface); }
@@ -29,4 +33,4 @@
 .profile_menu button, .profile_menu a { border: 0; border-radius: .45rem; background: transparent; padding: .6rem .75rem; text-align: left; }
 .profile_menu button:hover, .profile_menu a:hover { background: var(--surface); }
 .profile[data-open-menu="open"] .profile_menu { opacity: 1; visibility: visible; transform: translateY(0); }
-@media (max-width: 600px) { .header { padding: .8rem 1rem; } .nav { margin-right: .55rem; } }
+@media (max-width: 600px) { .header { padding: .8rem 1rem; } .nav { margin-right: .55rem; } .balance { margin-right: .55rem; } .balance span { font-size: .62rem; } }

@@ -1,0 +1,29 @@
+.backdrop { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; overflow-y: auto; padding: 1rem; background: rgba(0, 0, 0, .56); }
+.modal { width: min(100%, 28rem); max-height: min(90vh, 48rem); overflow-y: auto; padding: 1.25rem; border: var(--border); border-radius: 1.1rem; background: var(--background); color: var(--foreground); box-shadow: 0 24px 80px rgba(0, 0, 0, .25); }
+.setupNotice { display: flex; flex-direction: column; gap: .45rem; margin-bottom: 1rem; padding: .85rem; border: var(--border); border-radius: .75rem; background: var(--surface); font-size: .85rem; }
+.setupNotice a { color: var(--foreground); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.modalHeader { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+.eyebrow { margin-bottom: .25rem; color: var(--dull); font-size: .7rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+.modalHeader h2 { margin: 0; font-size: 1.5rem; }
+.modalHeader p:last-child { margin-top: .25rem; color: var(--dull); font-size: .88rem; }
+.close { display: grid; width: 2.2rem; height: 2.2rem; flex: 0 0 2.2rem; place-items: center; border: var(--border); border-radius: 50%; background: var(--background); color: var(--foreground); font-size: 1.5rem; cursor: pointer; }
+.close:disabled { opacity: .5; cursor: wait; }
+.quote { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin: 1.2rem 0; padding: .8rem .9rem; border-radius: .7rem; background: var(--surface); }
+.quote span { color: var(--dull); font-size: .85rem; }
+.quote strong { font-variant-numeric: tabular-nums; }
+.form { display: grid; gap: .65rem; }
+.amountModes { display: grid; grid-template-columns: 1fr 1fr; gap: .3rem; margin-bottom: .25rem; padding: .25rem; border: var(--border); border-radius: .7rem; background: var(--surface); }
+.amountModes button { min-height: 2.4rem; border: 0; border-radius: .5rem; background: transparent; color: var(--dull); font: inherit; font-size: .85rem; font-weight: 600; cursor: pointer; }
+.amountModes .activeMode { background: var(--background); color: var(--foreground); box-shadow: 0 2px 8px rgba(from var(--foreground) r g b / .08); }
+.form label { font-size: .85rem; font-weight: 600; }
+.form input[type="number"] { min-height: 3rem; padding: .7rem .8rem; border: var(--border-bold); border-radius: .7rem; outline: none; background: var(--input-background); color: var(--foreground); font: inherit; font-size: 1rem; font-variant-numeric: tabular-nums; }
+.form input[type="number"]:focus { border-color: rgba(from var(--foreground) r g b / .5); box-shadow: 0 0 0 3px rgba(from var(--foreground) r g b / .08); }
+.estimate { display: flex; justify-content: space-between; gap: .75rem; padding: .35rem 0; color: var(--dull); font-size: .85rem; }
+.estimate strong { color: var(--foreground); font-variant-numeric: tabular-nums; }
+.fokNote { color: var(--dull); font-size: .78rem; line-height: 1.5; }
+.error, .success { padding: .65rem .75rem; border-radius: .6rem; font-size: .85rem; line-height: 1.45; }
+.error { color: var(--error); background: rgba(from var(--error) r g b / .08); }
+.success { background: var(--surface-green); }
+.submit { min-height: 2.9rem; margin-top: .25rem; border: 0; border-radius: .7rem; background: var(--foreground); color: var(--background); font: inherit; font-weight: 700; cursor: pointer; transition: opacity 150ms ease; }
+.submit:disabled { cursor: not-allowed; opacity: .55; }
+@media (max-width: 480px) { .backdrop { padding: .5rem; } .modal { padding: 1rem; border-radius: .9rem; } }

@@ -14,6 +14,11 @@
 .step { display: grid; width: 2.25rem; height: 2.25rem; flex: 0 0 2.25rem; place-items: center; border: var(--border); border-radius: .7rem; color: var(--dull); font-size: .75rem; font-weight: 700; }
 .sectionHeading h2 { font-size: 1.15rem; letter-spacing: -.02em; }
 .sectionHeading p { margin-top: .25rem; color: var(--dull); font-size: .9rem; line-height: 1.5; }
+.sectionHeading .connectionStatus { margin-top: .5rem; font-size: .8rem; }
+.credentialModes { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .5rem; }
+.credentialModes button { min-height: 2.5rem; padding: .55rem .8rem; border: var(--border); border-radius: .65rem; background: var(--background); color: var(--dull); font: inherit; font-size: .85rem; font-weight: 600; cursor: pointer; }
+.credentialModes .selectedMode { border-color: var(--foreground); color: var(--foreground); background: var(--surface); }
+.revealCredentials { grid-column: 1 / -1; justify-self: start; padding: .2rem 0; border: 0; background: transparent; color: var(--dull); font: inherit; font-size: .8rem; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
 .form label { display: flex; min-width: 0; flex-direction: column; gap: .45rem; font-size: .88rem; font-weight: 600; }
 .form label input, .form label select { width: 100%; min-height: 2.9rem; padding: .7rem .8rem; border: var(--border-bold); border-radius: .7rem; outline: 0; background: var(--input-background); color: var(--foreground); font-weight: 400; transition: border-color 160ms ease, box-shadow 160ms ease; }

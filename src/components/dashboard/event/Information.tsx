@@ -4,6 +4,9 @@ import { Suspense } from "react";
 import Image from "next/image";
 import { notFound } from "next/navigation";
 import Description from "./InformationDescription";
+import { MarketTradeButtons } from "./MarketTradeButtons";
+import { getCurrentSession } from "@/lib/get-current-session";
+import { getPolymarketAccountStatus } from "@/lib/polymarket-account";
 
 export function Information({ params }: { params: Promise<{ slug: string }> }) {
     return <Suspense fallback={<InformationSkeleton />}>
@@ -15,6 +18,10 @@ async function EventInformation({ params }: { params: Promise<{ slug: string }> 
     const { slug } = await params;
     const event = await publicClient.getEvent({ slug });
     if (!event) notFound();
+    const session = await getCurrentSession();
+    const credentialStatus = session?.user.id
+        ? await getPolymarketAccountStatus(session.user.id)
+        : { hasApiCredentials: false, hasSignerKey: false };
 
     return <div className={styles.information}>
         <div className={styles.heading}>
@@ -33,12 +40,19 @@ async function EventInformation({ params }: { params: Promise<{ slug: string }> 
             {event.markets.length ? <div className={styles.marketList}>
                 {event.markets.map((market) => <article className={styles.market} key={market.id}>
                     <h3>{market.groupItemTitle || market.question}</h3>
-                    <div className={styles.outcomes}>
-                        {Object.entries(market.outcomes).map(([name, outcome]) => <div className={`${styles.outcome} ${styles[name.toLowerCase()] ?? ""}`} key={name}>
-                            <span>{name}</span>
-                            <strong>{(Number(outcome.price) * 100).toFixed(2)}%</strong>
-                        </div>)}
-                    </div>
+                    <MarketTradeButtons
+                        eventSlug={slug}
+                        marketId={market.id}
+                        marketTitle={market.groupItemTitle || market.question || "Market condition"}
+                        outcomes={(["yes", "no"] as const).map((name) => ({
+                            name,
+                            label: market.outcomes[name].label,
+                            tokenId: market.outcomes[name].tokenId,
+                            price: market.outcomes[name].price,
+                        }))}
+                        hasApiCredentials={credentialStatus.hasApiCredentials}
+                        hasSignerKey={credentialStatus.hasSignerKey}
+                    />
                 </article>)}
             </div> : <p className={styles.empty}>No market conditions are available.</p>}
         </section>
