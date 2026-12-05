@@ -1,0 +1,1000 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "46b32406-4a5b-4c61-b7a1-bdd2171b3fc2",
+  "prevIds": [
+    "95113c80-9371-4cb4-87fb-9df6248c2f44"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "bot_desired_state"
+      ],
+      "writes": [
+        "s|enum|public.bot_desired_state",
+        "n|enum|public.bot_desired_state",
+        "e|enum|public.bot_desired_state",
+        "n|type|public.bot_desired_state"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "tracked_trade_status"
+      ],
+      "writes": [
+        "s|enum|public.tracked_trade_status",
+        "n|enum|public.tracked_trade_status",
+        "e|enum|public.tracked_trade_status",
+        "n|type|public.tracked_trade_status"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "trade_exit_profit_mode"
+      ],
+      "writes": [
+        "s|enum|public.trade_exit_profit_mode",
+        "n|enum|public.trade_exit_profit_mode",
+        "e|enum|public.trade_exit_profit_mode",
+        "n|type|public.trade_exit_profit_mode"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "bot_order_locks"
+      ],
+      "writes": [
+        "s|tbl|public.bot_order_locks",
+        "n|tbl|public.bot_order_locks",
+        "e|tbl|public.bot_order_locks",
+        "n|rel|public.bot_order_locks",
+        "n|type|public.bot_order_locks",
+        "n|rel|public.bot_order_locks_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "bot_runtime"
+      ],
+      "writes": [
+        "s|tbl|public.bot_runtime",
+        "n|tbl|public.bot_runtime",
+        "e|tbl|public.bot_runtime",
+        "n|rel|public.bot_runtime",
+        "n|type|public.bot_runtime",
+        "n|rel|public.bot_runtime_user_bot_pk"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.bot_desired_state"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "tracked_trades"
+      ],
+      "writes": [
+        "s|tbl|public.tracked_trades",
+        "n|tbl|public.tracked_trades",
+        "e|tbl|public.tracked_trades",
+        "n|rel|public.tracked_trades",
+        "n|type|public.tracked_trades",
+        "n|rel|public.tracked_trades_pkey"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.trade_exit_profit_mode",
+        "n|enum|public.tracked_trade_status"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "bot_runtime",
+        "bot_runtime_desired_lease_idx"
+      ],
+      "writes": [
+        "s|idx|public.bot_runtime_desired_lease_idx",
+        "n|idx|public.bot_runtime_desired_lease_idx",
+        "e|idx|public.bot_runtime_desired_lease_idx",
+        "n|rel|public.bot_runtime_desired_lease_idx"
+      ],
+      "reads": [
+        "n|tbl|public.bot_runtime",
+        "n|sch|public",
+        "n|col|public.bot_runtime.desired_state",
+        "n|col|public.bot_runtime.lease_expires_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "tracked_trades",
+        "tracked_trades_user_order_idx"
+      ],
+      "writes": [
+        "s|idx|public.tracked_trades_user_order_idx",
+        "n|idx|public.tracked_trades_user_order_idx",
+        "e|idx|public.tracked_trades_user_order_idx",
+        "n|rel|public.tracked_trades_user_order_idx"
+      ],
+      "reads": [
+        "n|tbl|public.tracked_trades",
+        "n|sch|public",
+        "n|col|public.tracked_trades.user_id",
+        "n|col|public.tracked_trades.order_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "tracked_trades",
+        "tracked_trades_condition_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.tracked_trades_condition_id_idx",
+        "n|idx|public.tracked_trades_condition_id_idx",
+        "e|idx|public.tracked_trades_condition_id_idx",
+        "n|rel|public.tracked_trades_condition_id_idx"
+      ],
+      "reads": [
+        "n|tbl|public.tracked_trades",
+        "n|sch|public",
+        "n|col|public.tracked_trades.condition_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "bot_order_locks"
+      ],
+      "writes": [
+        "s|fk|public.bot_order_locks.bot_order_locks_user_id_user_id_fkey",
+        "n|fk|public.bot_order_locks.bot_order_locks_user_id_user_id_fkey",
+        "e|fk|public.bot_order_locks.bot_order_locks_user_id_user_id_fkey",
+        "n|con|public.bot_order_locks.bot_order_locks_user_id_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.bot_order_locks",
+        "n|sch|public",
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|col|public.bot_order_locks.user_id",
+        "n|col|public.user.id",
+        "e|uniqueness|public.user.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "bot_runtime"
+      ],
+      "writes": [
+        "s|fk|public.bot_runtime.bot_runtime_user_id_user_id_fkey",
+        "n|fk|public.bot_runtime.bot_runtime_user_id_user_id_fkey",
+        "e|fk|public.bot_runtime.bot_runtime_user_id_user_id_fkey",
+        "n|con|public.bot_runtime.bot_runtime_user_id_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.bot_runtime",
+        "n|sch|public",
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|col|public.bot_runtime.user_id",
+        "n|col|public.user.id",
+        "e|uniqueness|public.user.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "tracked_trades"
+      ],
+      "writes": [
+        "s|fk|public.tracked_trades.tracked_trades_user_id_user_id_fkey",
+        "n|fk|public.tracked_trades.tracked_trades_user_id_user_id_fkey",
+        "e|fk|public.tracked_trades.tracked_trades_user_id_user_id_fkey",
+        "n|con|public.tracked_trades.tracked_trades_user_id_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.tracked_trades",
+        "n|sch|public",
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|col|public.tracked_trades.user_id",
+        "n|col|public.user.id",
+        "e|uniqueness|public.user.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "bot_order_locks",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "bot_runtime",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "tracked_trades",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "bot_desired_state",
+        "values": [
+          "running",
+          "stopped"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "tracked_trade_status",
+        "values": [
+          "tracking",
+          "closing",
+          "closed"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "trade_exit_profit_mode",
+        "values": [
+          "price_per_share",
+          "percentage"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bot_order_locks",
+        "name": "user_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bot_order_locks",
+        "name": "owner_token",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bot_order_locks",
+        "name": "lease_expires_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bot_order_locks",
+        "name": "heartbeat_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bot_runtime",
+        "name": "user_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bot_runtime",
+        "name": "bot_type",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bot_runtime",
+        "name": "desired_state",
+        "type": "bot_desired_state",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'stopped'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bot_runtime",
+        "name": "lease_owner",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bot_runtime",
+        "name": "lease_expires_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bot_runtime",
+        "name": "heartbeat_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bot_runtime",
+        "name": "last_error",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bot_runtime",
+        "name": "created_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bot_runtime",
+        "name": "updated_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tracked_trades",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tracked_trades",
+        "name": "user_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tracked_trades",
+        "name": "order_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tracked_trades",
+        "name": "condition_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tracked_trades",
+        "name": "asset_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tracked_trades",
+        "name": "entry_price_per_share",
+        "type": "numeric(12,8)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tracked_trades",
+        "name": "entry_shares",
+        "type": "numeric(20,8)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tracked_trades",
+        "name": "exit_profit_mode",
+        "type": "trade_exit_profit_mode",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tracked_trades",
+        "name": "target_profit_percent",
+        "type": "numeric(8,4)",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tracked_trades",
+        "name": "target_profit_price_per_share",
+        "type": "numeric(12,8)",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tracked_trades",
+        "name": "status",
+        "type": "tracked_trade_status",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'tracking'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tracked_trades",
+        "name": "exit_order_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tracked_trades",
+        "name": "closed_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tracked_trades",
+        "name": "created_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tracked_trades",
+        "name": "updated_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bot_runtime",
+        "name": "bot_runtime_desired_lease_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "desired_state",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "lease_expires_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tracked_trades",
+        "name": "tracked_trades_user_order_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "user_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "order_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tracked_trades",
+        "name": "tracked_trades_condition_id_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "condition_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bot_order_locks",
+        "name": "bot_order_locks_user_id_user_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "user_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "user",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bot_runtime",
+        "name": "bot_runtime_user_id_user_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "user_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "user",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tracked_trades",
+        "name": "tracked_trades_user_id_user_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "user_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "user",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bot_runtime",
+        "name": "bot_runtime_user_bot_pk",
+        "columns": [
+          "user_id",
+          "bot_type"
+        ],
+        "nameExplicit": true,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bot_order_locks",
+        "name": "bot_order_locks_pkey",
+        "columns": [
+          "user_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tracked_trades",
+        "name": "tracked_trades_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bot_order_locks",
+        "name": "bot_order_locks_expiry_check",
+        "value": "\"lease_expires_at\" > \"heartbeat_at\"",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bot_runtime",
+        "name": "bot_runtime_lease_pair_check",
+        "value": "(\"lease_owner\" is null) = (\"lease_expires_at\" is null)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tracked_trades",
+        "name": "tracked_trades_exit_profit_target_check",
+        "value": "(\"exit_profit_mode\" = 'percentage' and \"target_profit_percent\" is not null and \"target_profit_price_per_share\" is null) or (\"exit_profit_mode\" = 'price_per_share' and \"target_profit_price_per_share\" is not null and \"target_profit_percent\" is null)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tracked_trades",
+        "name": "tracked_trades_entry_values_check",
+        "value": "\"entry_price_per_share\" > 0 and \"entry_price_per_share\" <= 1 and \"entry_shares\" > 0",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tracked_trades",
+        "name": "tracked_trades_status_check",
+        "value": "(\"status\" = 'tracking' and \"exit_order_id\" is null and \"closed_at\" is null) or (\"status\" = 'closing' and \"closed_at\" is null) or (\"status\" = 'closed' and \"exit_order_id\" is not null and \"closed_at\" is not null)",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

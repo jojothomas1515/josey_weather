@@ -1,0 +1,47 @@
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { closeDatabase } from "@/lib/drizzle";
+import { isBotType } from "@/bot/registry";
+import { requestBotStart, requestBotStop } from "@/bot/control";
+import { runBotWorker } from "@/bot/worker";
+
+function printUsage(): never {
+    throw new Error([
+        "Usage:",
+        "  pnpm bot:worker",
+        "  pnpm bot:start -- <botType> <userId>",
+        "  pnpm bot:stop -- <botType> <userId>",
+    ].join("\n"));
+}
+
+async function main() {
+    const [command, botType, userId] = process.argv.slice(2);
+    if (command === "worker") {
+        const controller = new AbortController();
+        const stopWorker = () => controller.abort();
+        process.once("SIGINT", stopWorker);
+        process.once("SIGTERM", stopWorker);
+        await runBotWorker(controller.signal);
+        return;
+    }
+
+    if ((command !== "start" && command !== "stop") || !botType || !userId || !isBotType(botType)) {
+        printUsage();
+    }
+
+    if (command === "start") await requestBotStart(userId, botType);
+    else await requestBotStop(userId, botType);
+    console.info(`Requested ${command} for ${botType}.`);
+}
+
+const invokedDirectly = process.argv[1]
+    && import.meta.url === pathToFileURL(resolve(process.argv[1])).href;
+
+if (invokedDirectly) {
+    void main()
+        .catch(() => {
+            console.error("Bot command failed.");
+            process.exitCode = 1;
+        })
+        .finally(() => closeDatabase().catch(() => undefined));
+}

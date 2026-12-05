@@ -6,7 +6,11 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "bot:worker": "node --conditions=react-server --require ./src/bot/server-bootstrap.cjs --import tsx src/bot/cli.ts worker",
+    "bot:start": "node --conditions=react-server --require ./src/bot/server-bootstrap.cjs --import tsx src/bot/cli.ts start",
+    "bot:stop": "node --conditions=react-server --require ./src/bot/server-bootstrap.cjs --import tsx src/bot/cli.ts stop",
+    "test:bot": "node --conditions=react-server --require ./src/bot/server-bootstrap.cjs --import tsx --test src/bot/worker.test.ts src/bot/order-lock.test.ts src/bot/tracked-trade-bot.test.ts"
   },
   "dependencies": {
     "@better-auth/drizzle-adapter": "^1.7.28",
@@ -18,6 +22,7 @@
     "pg": "^8.23.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",
+    "tsx": "^4.23.15",
     "viem": "^2.58.8",
     "zod": "^4.6.7"
   },
@@ -31,7 +36,6 @@
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "tailwindcss": "4.3.3",
-    "tsx": "^4.23.15",
     "typescript": "^5"
   },
   "packageManager": "pnpm@12.23.0"

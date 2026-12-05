@@ -166,6 +166,11 @@ export class PolyMarketSecure {
         return 0;
     }
 
+    async fetchOrder(privateKey: string, orderId: string) {
+        const client = await this.connect(privateKey);
+        return client.fetchOrder({ orderId });
+    }
+
     async placeMarketSellOrder(
         privateKey: string,
         assetId: string,

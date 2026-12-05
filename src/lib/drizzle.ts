@@ -9,3 +9,7 @@ const pool = new Pool({
 const db = drizzle({client: pool});
 
 export default db;
+
+export async function closeDatabase() {
+    await pool.end();
+}

@@ -3,17 +3,15 @@ import "server-only";
 import { and, eq } from "drizzle-orm";
 import db from "@/lib/drizzle";
 import { trackedTrades } from "@/db/schema/tracked-trades";
+import { withUserOrderLock } from "@/bot/order-lock";
 import { getPolymarketClientForUser } from "@/lib/polymarket-account";
 import publicClient from "@/services/polymarket";
-import type { PolyMarketSecure } from "@/services/polymarket-secure";
 
 const REFRESH_INTERVAL_MS = 15_000;
 const RECONNECT_INTERVAL_MS = 5_000;
 
 type TrackedTrade = typeof trackedTrades.$inferSelect;
-type AuthenticatedClient = Awaited<ReturnType<PolyMarketSecure["connect"]>>;
 type MarketSubscription = Awaited<ReturnType<typeof publicClient.client.subscribe>>;
-type PolymarketOrderResponse = Awaited<ReturnType<AuthenticatedClient["placeMarketOrder"]>>;
 
 export type TrackedTradeBotHandle = {
     userId: string;
@@ -29,13 +27,29 @@ function report(level: "info" | "warn" | "error", message: string, tradeId?: str
     else console[level](message);
 }
 
-function targetPriceForTrade(trade: TrackedTrade): number | null {
-    const entryPrice = Number(trade.entryPricePerShare);
-    const target = trade.exitProfitMode === "percentage"
-        ? entryPrice * (1 + Number(trade.targetProfitPercent) / 100)
-        : Number(trade.targetProfitPricePerShare);
+export function getTakeProfitTarget(
+    entryPrice: number,
+    mode: "percentage" | "price_per_share",
+    targetProfitPercent: number | null,
+    targetProfitPricePerShare: number | null,
+): number | null {
+    if (!Number.isFinite(entryPrice) || entryPrice <= 0) return null;
+    if (mode === "percentage" && (targetProfitPercent === null || !Number.isFinite(targetProfitPercent))) return null;
+    if (mode === "price_per_share" && (targetProfitPricePerShare === null || !Number.isFinite(targetProfitPricePerShare))) return null;
+    const target = mode === "percentage"
+        ? entryPrice * (1 + (targetProfitPercent ?? Number.NaN) / 100)
+        : targetProfitPricePerShare ?? Number.NaN;
 
     return Number.isFinite(target) && target > 0 && target <= 1 ? target : null;
+}
+
+function targetPriceForTrade(trade: TrackedTrade): number | null {
+    return getTakeProfitTarget(
+        Number(trade.entryPricePerShare),
+        trade.exitProfitMode,
+        trade.targetProfitPercent == null ? null : Number(trade.targetProfitPercent),
+        trade.targetProfitPricePerShare == null ? null : Number(trade.targetProfitPricePerShare),
+    );
 }
 
 function bestBidFromBook(bids: Array<{ price: string }>): number | null {
@@ -81,12 +95,15 @@ async function createTrackedTradeBot(userId: string): Promise<TrackedTradeBotHan
     let refreshTimer: ReturnType<typeof setInterval> | undefined;
     let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
     let refreshInProgress = false;
+    const shutdownController = new AbortController();
     const trades = new Map<string, TrackedTrade>();
     const assetQueues = new Map<string, Promise<void>>();
+    const uncertainAssets = new Set<string>();
 
     const stop = async () => {
         if (stopped) return;
         stopped = true;
+        shutdownController.abort();
         generation += 1;
         if (refreshTimer) clearInterval(refreshTimer);
         if (reconnectTimer) clearTimeout(reconnectTimer);
@@ -111,11 +128,7 @@ async function createTrackedTradeBot(userId: string): Promise<TrackedTradeBotHan
             ));
     };
 
-    const closeTrade = async (
-        trade: TrackedTrade,
-        minimumPrice: number,
-        availablePositionShares?: number,
-    ): Promise<number | undefined> => {
+    const closeTrade = async (trade: TrackedTrade, minimumPrice: number): Promise<void> => {
         const [claimed] = await db.update(trackedTrades)
             .set({ status: "closing" })
             .where(and(
@@ -124,86 +137,106 @@ async function createTrackedTradeBot(userId: string): Promise<TrackedTradeBotHan
                 eq(trackedTrades.status, "tracking"),
             ))
             .returning();
-        if (!claimed) return availablePositionShares;
+        if (!claimed) return;
 
-        let response: PolymarketOrderResponse;
-        let remainingShares = availablePositionShares;
+        let sellSubmissionStarted = false;
+        let sellMatched = false;
         try {
-            const currentShares = remainingShares ?? await account.client.getCurrentPositionSize(
-                account.privateKey, trade.assetId, trade.conditionId,
-            );
-            remainingShares = currentShares;
-            const entryShares = Number(trade.entryShares);
-            const sellShares = Math.min(entryShares, currentShares);
-            if (!Number.isFinite(sellShares) || sellShares <= 0) {
+            const result = await withUserOrderLock(userId, shutdownController.signal, async (lockSignal) => {
+                const currentShares = await account.client.getCurrentPositionSize(
+                    account.privateKey, trade.assetId, trade.conditionId,
+                );
+                const entryShares = Number(trade.entryShares);
+                const sellShares = Math.min(entryShares, currentShares);
+                if (!Number.isFinite(sellShares) || sellShares <= 0) {
+                    return { kind: "empty" as const };
+                }
+                if (lockSignal.aborted) throw new Error("Order lock was lost before submitting the sell.");
+
+                sellSubmissionStarted = true;
+                const response = await account.client.placeMarketSellOrder(
+                    account.privateKey,
+                    trade.assetId,
+                    sellShares,
+                    minimumPrice,
+                );
+                if (!response.ok || response.status !== "matched") {
+                    return { kind: "not-filled" as const, response };
+                }
+
+                sellMatched = true;
+                trades.delete(trade.id);
+                const recordedOrder = await db.update(trackedTrades)
+                    .set({ exitOrderId: response.orderId })
+                    .where(and(
+                        eq(trackedTrades.id, trade.id),
+                        eq(trackedTrades.userId, userId),
+                        eq(trackedTrades.status, "closing"),
+                    ))
+                    .returning({ id: trackedTrades.id });
+                if (!recordedOrder.length) {
+                    return { kind: "reconcile" as const };
+                }
+
+                const closed = await db.update(trackedTrades)
+                    .set({ status: "closed", closedAt: new Date() })
+                    .where(and(
+                        eq(trackedTrades.id, trade.id),
+                        eq(trackedTrades.userId, userId),
+                        eq(trackedTrades.status, "closing"),
+                        eq(trackedTrades.exitOrderId, response.orderId),
+                    ))
+                    .returning({ id: trackedTrades.id });
+                return closed.length
+                    ? { kind: "closed" as const }
+                    : { kind: "reconcile" as const };
+            });
+
+            if (result.kind === "empty") {
                 await releaseClaim(trade.id);
                 report("warn", "Tracked trade reached its target but no current shares were found; leaving it active.", trade.id);
-                return 0;
+                return;
             }
-            if (stopped) {
-                await releaseClaim(trade.id);
-                return currentShares;
+            if (result.kind === "not-filled") {
+                await releaseClaim(trade.id).catch(() => undefined);
+                report("warn", result.response.ok
+                    ? "Take-profit sell did not fill; it will be retried on a later price update."
+                    : `Take-profit sell was rejected (${result.response.code}); it will be retried.`, trade.id);
+                return;
             }
-
-            response = await account.client.placeMarketSellOrder(
-                account.privateKey,
-                trade.assetId,
-                sellShares,
-                minimumPrice,
-            );
-            if (response.ok && response.status === "matched") {
-                remainingShares = Math.max(0, currentShares - sellShares);
-                trades.delete(trade.id);
-            }
-        } catch {
-            await releaseClaim(trade.id).catch(() => undefined);
-            report("error", "Could not submit the tracked-trade close; the trade remains eligible for retry.", trade.id);
-            return remainingShares;
-        }
-
-        if (!response.ok || response.status !== "matched") {
-            await releaseClaim(trade.id).catch(() => undefined);
-            report("warn", response.ok
-                ? "Take-profit sell did not fill; it will be retried on a later price update."
-                : `Take-profit sell was rejected (${response.code}); the trade remains eligible for retry.`, trade.id);
-            return remainingShares;
-        }
-
-        try {
-            const updated = await db.update(trackedTrades)
-                .set({ status: "closed", exitOrderId: response.orderId, closedAt: new Date() })
-                .where(and(
-                    eq(trackedTrades.id, trade.id),
-                    eq(trackedTrades.userId, userId),
-                    eq(trackedTrades.status, "closing"),
-                ))
-                .returning({ id: trackedTrades.id });
-            if (!updated.length) {
-                report("error", "Sell filled, but the close status could not be saved; row remains claimed.", trade.id);
+            if (result.kind === "reconcile") {
+                report("error", "Sell filled but its database status needs reconciliation; the trade remains claimed.", trade.id);
                 return;
             }
             report("info", "Tracked trade closed after its take-profit order filled.", trade.id);
+            return;
         } catch {
-            // Keep the row in `closing`: reverting it could submit a duplicate sell.
-            report("error", "Sell filled, but the close status could not be saved; row remains claimed.", trade.id);
+            if (sellSubmissionStarted) {
+                uncertainAssets.add(trade.assetId);
+                trades.delete(trade.id);
+                report("error", sellMatched
+                    ? "Sell filled but persistence failed; the trade remains claimed for reconciliation."
+                    : "Sell outcome is uncertain; the trade remains claimed for manual reconciliation.", trade.id);
+                return;
+            }
+            await releaseClaim(trade.id).catch(() => undefined);
+            report("error", "Could not prepare the tracked-trade close; it remains eligible for retry.", trade.id);
+            return;
         }
-        return remainingShares;
     };
 
     const queueBid = (assetId: string, bestBid: number | null) => {
-        if (bestBid === null || !Number.isFinite(bestBid) || bestBid <= 0 || stopped) return;
+        if (bestBid === null || !Number.isFinite(bestBid) || bestBid <= 0 || stopped || uncertainAssets.has(assetId)) return;
         const prior = assetQueues.get(assetId) ?? Promise.resolve();
         const queued = prior.then(async () => {
             const matchingTrades = [...trades.values()]
                 .filter((trade) => trade.assetId === assetId && trade.status === "tracking")
                 .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
-            let availablePositionShares: number | undefined;
             for (const trade of matchingTrades) {
                 if (stopped) break;
                 const target = targetPriceForTrade(trade);
                 if (target !== null && bestBid >= target) {
-                    const remaining = await closeTrade(trade, target, availablePositionShares);
-                    if (remaining !== undefined) availablePositionShares = remaining;
+                    await closeTrade(trade, target);
                 }
             }
         }).catch(() => {
@@ -212,6 +245,44 @@ async function createTrackedTradeBot(userId: string): Promise<TrackedTradeBotHan
             if (assetQueues.get(assetId) === queued) assetQueues.delete(assetId);
         });
         assetQueues.set(assetId, queued);
+    };
+
+    const reconcileClosingTrades = async () => {
+        const closingTrades = await db.select().from(trackedTrades).where(and(
+            eq(trackedTrades.userId, userId),
+            eq(trackedTrades.status, "closing"),
+        ));
+
+        for (const trade of closingTrades) {
+            if (!trade.exitOrderId) {
+                uncertainAssets.add(trade.assetId);
+                report("error", "A prior sell has no saved order ID; the trade needs manual reconciliation.", trade.id);
+                continue;
+            }
+
+            try {
+                const order = await account.client.fetchOrder(account.privateKey, trade.exitOrderId);
+                const sizeMatched = Number(order.sizeMatched);
+                const originalSize = Number(order.originalSize);
+                const isExpectedSell = order.assetId === trade.assetId && order.side.toUpperCase() === "SELL";
+                if (isExpectedSell && Number.isFinite(sizeMatched) && sizeMatched >= originalSize && originalSize > 0) {
+                    await db.update(trackedTrades)
+                        .set({ status: "closed", closedAt: new Date() })
+                        .where(and(
+                            eq(trackedTrades.id, trade.id),
+                            eq(trackedTrades.userId, userId),
+                            eq(trackedTrades.status, "closing"),
+                            eq(trackedTrades.exitOrderId, trade.exitOrderId),
+                        ));
+                } else {
+                    uncertainAssets.add(trade.assetId);
+                    report("error", "A prior sell could not be verified; the trade remains claimed for review.", trade.id);
+                }
+            } catch {
+                uncertainAssets.add(trade.assetId);
+                report("error", "Could not verify a prior sell; the trade remains claimed for review.", trade.id);
+            }
+        }
     };
 
     const consume = async (current: MarketSubscription, currentGeneration: number) => {
@@ -295,6 +366,7 @@ async function createTrackedTradeBot(userId: string): Promise<TrackedTradeBotHan
 
     runningBots.set(userId, handle);
     try {
+        await reconcileClosingTrades();
         await refresh();
         refreshTimer = setInterval(() => void refresh(), REFRESH_INTERVAL_MS);
         return handle;
