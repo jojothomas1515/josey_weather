@@ -1,8 +1,11 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { getActivePolymarketOrdersForUser } from "@/lib/polymarket-account";
+import { getActivePolymarketOrdersForUser, getRecentFilledBuyOrdersForUser } from "@/lib/polymarket-account";
 import { getCurrentSession } from "@/lib/get-current-session";
+import { getTrackedTradesForUser } from "@/lib/tracked-trades";
 import publicClient from "@/services/polymarket";
+import TrackPolymarketTradeButton from "@/components/dashboard/trades/TrackPolymarketTradeButton";
+import TrackedTradesSection from "@/components/dashboard/trades/TrackedTradesSection";
 import styles from "./Trades.module.css";
 
 function numeric(value: string) {
@@ -59,9 +62,20 @@ export default async function TradesPage() {
     const session = await getCurrentSession();
     if (!session) redirect("/login");
 
-    const result = await getActivePolymarketOrdersForUser(session.user.id);
+    const [result, trackedTrades, filledBuyOrders] = await Promise.all([
+        getActivePolymarketOrdersForUser(session.user.id),
+        getTrackedTradesForUser(session.user.id),
+        getRecentFilledBuyOrdersForUser(session.user.id),
+    ]);
     const orders = result.status === "ready" ? result.orders : [];
-    const marketLabels = await getMarketLabels(orders.map((order) => order.conditionId));
+    const openOrderIds = new Set(orders.map((order) => order.id));
+    const trackableFilledBuys = filledBuyOrders.filter((order) => !openOrderIds.has(order.orderId));
+    const marketLabels = await getMarketLabels([
+        ...orders.map((order) => order.conditionId),
+        ...trackedTrades.map((trade) => trade.conditionId),
+        ...trackableFilledBuys.map((order) => order.conditionId),
+    ]);
+    const trackedOrderIds = new Set(trackedTrades.map((trade) => trade.orderId));
     const trades = [...orders].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
     const filledShares = trades.reduce((sum, order) => sum + numeric(order.sizeMatched), 0);
     const remainingShares = trades.reduce((sum, order) =>
@@ -76,7 +90,7 @@ export default async function TradesPage() {
             <div>
                 <p className={styles.eyebrow}>Portfolio</p>
                 <h1>Trades</h1>
-                <p>All open orders on your connected Polymarket account.</p>
+                <p>Open orders and saved take-profit targets for your Polymarket account.</p>
             </div>
             <span className={styles.accountBadge}><span />Live account</span>
         </header>
@@ -154,5 +168,63 @@ export default async function TradesPage() {
                 })}
             </div> : result.status === "ready" ? <p className={styles.empty}>There are no active orders on this Polymarket account.</p> : null}
         </section>
+
+        <section className={styles.trades} aria-labelledby="filled-buys-heading">
+            <div className={styles.listHeading}>
+                <h2 id="filled-buys-heading">Recent filled buy orders</h2>
+                <span>{trackableFilledBuys.length} {trackableFilledBuys.length === 1 ? "order" : "orders"}</span>
+            </div>
+            {trackableFilledBuys.length ? <div className={styles.list}>
+                {trackableFilledBuys.map((order) => {
+                    const market = marketLabels.get(order.conditionId);
+                    return <article className={styles.trade} key={order.orderId}>
+                        <div className={styles.tradeTop}>
+                            <div className={styles.tradeTitle}>
+                                <span className={`${styles.outcome} ${styles.yes}`}>{order.outcome}</span>
+                                <div>
+                                    <h3>{market?.title ?? `Market ${order.conditionId.slice(0, 10)}…`}</h3>
+                                    <p>{market?.eventTitle ?? `Condition ${order.conditionId.slice(0, 12)}…`}</p>
+                                </div>
+                            </div>
+                            <span className={styles.status}><span />Filled</span>
+                        </div>
+                        <div className={styles.orderDetails}>
+                            <div><span>Average fill price</span><strong>{formatPrice(order.averagePrice)}</strong></div>
+                            <div><span>Filled shares</span><strong>{formatNumber(numeric(order.filledShares))}</strong></div>
+                            <div><span>Outcome token</span><strong title={order.assetId}>{order.assetId.slice(0, 12)}…</strong></div>
+                            <div><span>Order ID</span><strong title={order.orderId}>{order.orderId.slice(0, 12)}…</strong></div>
+                        </div>
+                        <TrackPolymarketTradeButton
+                            orderId={order.orderId}
+                            alreadyTracked={trackedOrderIds.has(order.orderId)}
+                        />
+                        <footer className={styles.tradeFooter}>
+                            <span>Last filled {formatDate(order.lastFilledAt)}</span>
+                        </footer>
+                    </article>;
+                })}
+            </div> : <p className={styles.empty}>No recent filled buy orders are available to track.</p>}
+        </section>
+
+        <TrackedTradesSection trades={trackedTrades.map((trade) => {
+            const market = marketLabels.get(trade.conditionId);
+            return {
+                id: trade.id,
+                orderId: trade.orderId,
+                conditionId: trade.conditionId,
+                assetId: trade.assetId,
+                entryPricePerShare: trade.entryPricePerShare,
+                entryShares: trade.entryShares,
+                exitProfitMode: trade.exitProfitMode,
+                targetProfitPercent: trade.targetProfitPercent,
+                targetProfitPricePerShare: trade.targetProfitPricePerShare,
+                status: trade.status,
+                exitOrderId: trade.exitOrderId,
+                createdAt: trade.createdAt.toISOString(),
+                closedAt: trade.closedAt?.toISOString() ?? null,
+                marketTitle: market?.title ?? `Market ${trade.conditionId.slice(0, 10)}…`,
+                eventTitle: market?.eventTitle ?? `Condition ${trade.conditionId.slice(0, 12)}…`,
+            };
+        })} />
     </main>;
 }

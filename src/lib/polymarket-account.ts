@@ -10,6 +10,7 @@ import {
 import {
     PolyMarketSecure,
     toPolymarketApiCredentials,
+    type PolymarketFilledBuyOrder,
     type PolymarketOpenOrder,
 } from "@/services/polymarket-secure";
 
@@ -116,5 +117,17 @@ export async function getActivePolymarketOrdersForUser(userId: string): Promise<
         return { status: "ready", ...result };
     } catch {
         return { status: "unavailable", orders: [] };
+    }
+}
+
+export async function getRecentFilledBuyOrdersForUser(userId: string): Promise<PolymarketFilledBuyOrder[]> {
+    const account = await getPolymarketAccount(userId);
+    if (!account || account.needsSigner) return [];
+
+    try {
+        const secureClient = new PolyMarketSecure({ credentials: account.credentials });
+        return await secureClient.listRecentFilledBuyOrders(account.privateKey);
+    } catch {
+        return [];
     }
 }

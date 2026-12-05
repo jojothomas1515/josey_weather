@@ -33,6 +33,63 @@ export type PolymarketOpenOrder = {
     expiresAt?: string;
 };
 
+export type PolymarketFilledBuyOrder = {
+    orderId: string;
+    assetId: string;
+    conditionId: string;
+    outcome: string;
+    filledShares: string;
+    averagePrice: string;
+    lastFilledAt: string;
+};
+
+type AccountTrade = Awaited<ReturnType<SecureClient["listAccountTrades"]>> extends AsyncIterable<infer TPage>
+    ? TPage extends { items: infer TTrades } ? TTrades extends Array<infer TTrade> ? TTrade : never : never
+    : never;
+
+function aggregateBuyFills(accountTrades: AccountTrade[], onlyOrderId?: string) {
+    const fills = new Map<string, { orderId: string; assetId: string; conditionId: string; outcome: string; shares: number; notional: number; lastFilledAt: string }>();
+
+    const addFill = (orderId: string, assetId: string, conditionId: string, outcome: string, sharesText: string, priceText: string, filledAt: string) => {
+        if (onlyOrderId && orderId !== onlyOrderId) return;
+        const shares = Number(sharesText);
+        const price = Number(priceText);
+        if (!Number.isFinite(shares) || shares <= 0 || !Number.isFinite(price) || price <= 0) return;
+        const existing = fills.get(orderId) ?? { orderId, assetId, conditionId, outcome, shares: 0, notional: 0, lastFilledAt: filledAt };
+        existing.shares += shares;
+        existing.notional += shares * price;
+        if (Date.parse(filledAt) > Date.parse(existing.lastFilledAt)) existing.lastFilledAt = filledAt;
+        fills.set(orderId, existing);
+    };
+
+    for (const trade of accountTrades) {
+        if (trade.status === "TRADE_STATUS_FAILED") continue;
+        const filledAt = trade.matchedAt || trade.updatedAt;
+        if (trade.traderSide === "TAKER") {
+            if (trade.side === "BUY") {
+                addFill(trade.takerOrderId, trade.assetId, trade.conditionId, trade.outcome, trade.size, trade.price, filledAt);
+            }
+            continue;
+        }
+
+        for (const makerOrder of trade.makerOrders) {
+            if (makerOrder.owner === trade.owner && makerOrder.side === "BUY") {
+                addFill(makerOrder.orderId, makerOrder.assetId, trade.conditionId, makerOrder.outcome, makerOrder.matchedAmount, makerOrder.price, filledAt);
+            }
+        }
+    }
+
+    return [...fills.values()].map((fill): PolymarketFilledBuyOrder => ({
+        orderId: fill.orderId,
+        assetId: fill.assetId,
+        conditionId: fill.conditionId,
+        outcome: fill.outcome,
+        filledShares: String(fill.shares),
+        averagePrice: String(fill.notional / fill.shares),
+        lastFilledAt: fill.lastFilledAt,
+    }));
+}
+
 export function toPolymarketApiCredentials(credentials: { key: string; secret: string; passphrase: string }): ApiCredentials {
     return {
         ...credentials,
@@ -90,6 +147,71 @@ export class PolyMarketSecure {
         return client.fetchPrice({ assetId, side: OrderSide.BUY });
     }
 
+    async listRecentFilledBuyOrders(privateKey: string): Promise<PolymarketFilledBuyOrder[]> {
+        const client = await this.connect(privateKey);
+        const page = await client.listAccountTrades().firstPage();
+        return aggregateBuyFills(page.items).sort((a, b) => Date.parse(b.lastFilledAt) - Date.parse(a.lastFilledAt));
+    }
+
+    async getCurrentPositionSize(privateKey: string, assetId: string, conditionId: string): Promise<number> {
+        const client = await this.connect(privateKey);
+        const pages = client.listPositions({ conditionId, pageSize: 100 });
+        for await (const page of pages) {
+            const position = page.items.find((item) => item.assetId === assetId);
+            if (position) {
+                const size = Number(position.currentSize);
+                return Number.isFinite(size) && size > 0 ? size : 0;
+            }
+        }
+        return 0;
+    }
+
+    async placeMarketSellOrder(
+        privateKey: string,
+        assetId: string,
+        shares: number,
+        minPrice: number,
+    ): Promise<OrderResponse> {
+        if (!Number.isFinite(shares) || shares <= 0) {
+            throw new Error("A positive share amount is required to sell.");
+        }
+        if (!Number.isFinite(minPrice) || minPrice <= 0 || minPrice > 1) {
+            throw new Error("A valid minimum sell price is required.");
+        }
+
+        const client = await this.connect(privateKey);
+        return client.placeMarketOrder({
+            assetId,
+            shares,
+            minPrice,
+            side: OrderSide.SELL,
+            orderType: OrderType.FOK,
+        });
+    }
+
+    async getFilledBuyOrder(privateKey: string, orderId: string): Promise<PolymarketFilledBuyOrder | null> {
+        const client = await this.connect(privateKey);
+        const pages = client.listAccountTrades();
+        const matchingTrades: AccountTrade[] = [];
+        for await (const page of pages) {
+            matchingTrades.push(...page.items.filter((trade) =>
+                trade.takerOrderId === orderId || trade.makerOrders.some((makerOrder) => makerOrder.orderId === orderId),
+            ));
+        }
+        return aggregateBuyFills(matchingTrades, orderId)[0] ?? null;
+    }
+
+    async isOrderOpen(privateKey: string, orderId: string): Promise<boolean> {
+        const client = await this.connect(privateKey);
+        const paginator = client.account.walletType === WalletType.DEPOSIT_WALLET
+            ? client.listWalletOpenOrders()
+            : client.listOpenOrders();
+        for await (const page of paginator) {
+            if (page.items.some((order) => order.id === orderId)) return true;
+        }
+        return false;
+    }
+
     async listOpenOrders(privateKey: string) {
         const client = await this.connect(privateKey);
         const paginator = client.account.walletType === WalletType.DEPOSIT_WALLET
@@ -137,4 +259,5 @@ export class PolyMarketSecure {
             orderType: OrderType.FOK,
         });
     }
+
 }
