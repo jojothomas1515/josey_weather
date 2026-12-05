@@ -7,7 +7,11 @@ import {
     decryptPolymarketCredential,
     CredentialsEncryptionConfigurationError,
 } from "@/lib/polymarket-credentials-crypto";
-import { PolyMarketSecure, toPolymarketApiCredentials } from "@/services/polymarket-secure";
+import {
+    PolyMarketSecure,
+    toPolymarketApiCredentials,
+    type PolymarketOpenOrder,
+} from "@/services/polymarket-secure";
 
 export type PolymarketAccountStatus = {
     hasApiCredentials: boolean;
@@ -95,4 +99,22 @@ export async function getPolymarketClientForUser(userId: string) {
         privateKey: account.privateKey,
         client: new PolyMarketSecure({ credentials: account.credentials }),
     };
+}
+
+export type ActivePolymarketOrdersResult =
+    | { status: "not-configured" | "signer-required" | "unavailable"; orders: [] }
+    | { status: "ready"; orders: PolymarketOpenOrder[]; limitReached: boolean };
+
+export async function getActivePolymarketOrdersForUser(userId: string): Promise<ActivePolymarketOrdersResult> {
+    const account = await getPolymarketAccount(userId);
+    if (!account) return { status: "not-configured", orders: [] };
+    if (account.needsSigner) return { status: "signer-required", orders: [] };
+
+    try {
+        const secureClient = new PolyMarketSecure({ credentials: account.credentials });
+        const result = await secureClient.listOpenOrders(account.privateKey);
+        return { status: "ready", ...result };
+    } catch {
+        return { status: "unavailable", orders: [] };
+    }
 }

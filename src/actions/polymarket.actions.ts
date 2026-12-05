@@ -147,16 +147,12 @@ export async function placePolymarketOrder(
     try {
         const market = await publicClient.client.fetchMarket({ id: parsed.data.marketId });
 
-
-
         const outcome = market.outcomes[parsed.data.outcome];
-        console.log(outcome);
         if (!outcome?.tokenId || outcome.tokenId !== parsed.data.assetId) {
             return { status: "error", message: "The selected outcome is no longer available." };
         }
 
         const buyPrice = Number(await account.client.getBuyPrice(account.privateKey, outcome.tokenId));
-        console.log("buyPrice", buyPrice);
         if (!Number.isFinite(buyPrice) || buyPrice <= 0) {
             return { status: "error", message: "A current buy quote is unavailable for this outcome." };
         }
@@ -164,10 +160,7 @@ export async function placePolymarketOrder(
         const notional = parsed.data.amountMode === "shares"
             ? parsed.data.amount * buyPrice
             : parsed.data.amount;
-        const shares = parsed.data.amountMode === "shares"
-            ? parsed.data.amount
-            : notional / buyPrice;
-        const response = shares > 5 && notional < 1
+        const response = notional < 1
             ? await account.client.placeMarketableLimitOrder(account.privateKey, outcome.tokenId, notional, buyPrice)
             : await account.client.placeMarketOrder(account.privateKey, outcome.tokenId, notional);
 

@@ -1,49 +1,133 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { getActivePolymarketOrdersForUser } from "@/lib/polymarket-account";
+import { getCurrentSession } from "@/lib/get-current-session";
+import publicClient from "@/services/polymarket";
 import styles from "./Trades.module.css";
-import { dummyTrades } from "@/lib/dummy-trades";
 
-function formatDate(value: string) {
-    return new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
+function numeric(value: string) {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : 0;
 }
 
-export default function TradesPage() {
-    const filledShares = dummyTrades.reduce((sum, trade) => sum + Number(trade.order.sizeMatched), 0);
-    const remainingShares = dummyTrades.reduce((sum, trade) => sum + Number(trade.order.originalSize) - Number(trade.order.sizeMatched), 0);
-    const openValue = dummyTrades.reduce((sum, trade) => sum + (Number(trade.order.originalSize) - Number(trade.order.sizeMatched)) * Number(trade.order.price), 0);
+function formatNumber(value: number) {
+    return value.toLocaleString("en", { maximumFractionDigits: 2 });
+}
+
+function formatPrice(value: string) {
+    const price = Number(value);
+    return Number.isFinite(price) ? `${(price * 100).toFixed(2)}¢` : "—";
+}
+
+function formatDate(value: string) {
+    const date = new Date(value);
+    if (!Number.isFinite(date.getTime())) return "Unknown date";
+    return new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" }).format(date);
+}
+
+async function getMarketLabels(conditionIds: string[]) {
+    const labels = new Map<string, { title: string; eventTitle: string | null; slug: string | null }>();
+    const uniqueIds = [...new Set(conditionIds)];
+    const batches: string[][] = [];
+    for (let index = 0; index < uniqueIds.length; index += 50) {
+        batches.push(uniqueIds.slice(index, index + 50));
+    }
+
+    const pages = await Promise.all(batches.map(async (ids) => {
+        try {
+            return await publicClient.client.listMarkets({ conditionIds: ids, pageSize: ids.length }).firstPage();
+        } catch {
+            return null;
+        }
+    }));
+
+    for (const page of pages) {
+        for (const market of page?.items ?? []) {
+            if (!market.conditionId) continue;
+            labels.set(market.conditionId, {
+                title: market.groupItemTitle || market.question || "Polymarket market",
+                eventTitle: market.events[0]?.title ?? null,
+                slug: market.slug ?? null,
+            });
+        }
+    }
+
+    return labels;
+}
+
+export default async function TradesPage() {
+    const session = await getCurrentSession();
+    if (!session) redirect("/login");
+
+    const result = await getActivePolymarketOrdersForUser(session.user.id);
+    const orders = result.status === "ready" ? result.orders : [];
+    const marketLabels = await getMarketLabels(orders.map((order) => order.conditionId));
+    const trades = [...orders].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+    const filledShares = trades.reduce((sum, order) => sum + numeric(order.sizeMatched), 0);
+    const remainingShares = trades.reduce((sum, order) =>
+        sum + Math.max(0, numeric(order.originalSize) - numeric(order.sizeMatched)), 0);
+    const openValue = trades.reduce((sum, order) => {
+        const remaining = Math.max(0, numeric(order.originalSize) - numeric(order.sizeMatched));
+        return sum + remaining * numeric(order.price);
+    }, 0);
 
     return <main className={styles.page}>
         <header className={styles.heading}>
             <div>
                 <p className={styles.eyebrow}>Portfolio</p>
                 <h1>Trades</h1>
-                <p>Track your open orders and recent fills.</p>
+                <p>All open orders on your connected Polymarket account.</p>
             </div>
-            <span className={styles.demoBadge}><span />Demo data</span>
+            <span className={styles.accountBadge}><span />Live account</span>
         </header>
 
-        <div className={styles.notice}>Sample trades are shown using Polymarket open order and live user order event fields. No live trading data is connected.</div>
+        {result.status === "not-configured" && <div className={styles.notice}>
+            Connect Polymarket in Settings to see active orders. <Link href="/dashboard/settings">Open settings</Link>
+        </div>}
+        {result.status === "signer-required" && <div className={styles.notice}>
+            Add a wallet signing key in Polymarket Settings to load active orders. <Link href="/dashboard/settings">Open settings</Link>
+        </div>}
+        {result.status === "unavailable" && <div className={styles.notice} role="alert">
+            Polymarket could not return your open orders. Refresh the page and try again.
+        </div>}
+        {result.status === "ready" && result.limitReached && <div className={styles.notice} role="status">
+            Polymarket limited the order history response, so this list may not include every open order.
+        </div>}
 
         <section className={styles.stats} aria-label="Trade summary">
-            <div><span>Ongoing orders</span><strong>{dummyTrades.length}</strong></div>
-            <div><span>Shares filled</span><strong>{filledShares}</strong></div>
-            <div><span>Shares remaining</span><strong>{remainingShares}</strong></div>
+            <div><span>Open orders</span><strong>{trades.length}</strong></div>
+            <div><span>Shares filled</span><strong>{formatNumber(filledShares)}</strong></div>
+            <div><span>Shares remaining</span><strong>{formatNumber(remainingShares)}</strong></div>
             <div><span>Open order value</span><strong>${openValue.toFixed(2)}</strong></div>
         </section>
 
         <section className={styles.trades} aria-labelledby="ongoing-heading">
-            <div className={styles.listHeading}><h2 id="ongoing-heading">Ongoing trades</h2><span>{dummyTrades.length} orders</span></div>
-            <div className={styles.list}>
-                {dummyTrades.map(({ order, liveOrder, eventTitle, marketQuestion }) => {
-                    const originalSize = Number(order.originalSize);
-                    const filled = Number(order.sizeMatched);
-                    const remaining = originalSize - filled;
-                    const fillPercent = originalSize > 0 ? (filled / originalSize) * 100 : 0;
-                    const latest = liveOrder.payload;
+            <div className={styles.listHeading}>
+                <h2 id="ongoing-heading">Active orders</h2>
+                <span>{trades.length} {trades.length === 1 ? "order" : "orders"}</span>
+            </div>
+            {trades.length ? <div className={styles.list}>
+                {trades.map((order) => {
+                    const originalSize = numeric(order.originalSize);
+                    const filled = numeric(order.sizeMatched);
+                    const remaining = Math.max(0, originalSize - filled);
+                    const fillPercent = originalSize > 0 ? Math.min(100, (filled / originalSize) * 100) : 0;
+                    const market = marketLabels.get(order.conditionId);
+                    const outcomeClass = order.outcome.toLowerCase() === "yes" ? styles.yes
+                        : order.outcome.toLowerCase() === "no" ? styles.no
+                            : "";
+                    const title = market?.title ?? `Market ${order.conditionId.slice(0, 10)}…`;
 
                     return <article className={styles.trade} key={order.id}>
                         <div className={styles.tradeTop}>
                             <div className={styles.tradeTitle}>
-                                <span className={`${styles.outcome} ${order.outcome.toLowerCase() === "yes" ? styles.yes : styles.no}`}>{order.outcome}</span>
-                                <div><h3>{marketQuestion}</h3><p>{eventTitle}</p></div>
+                                <span className={`${styles.outcome} ${outcomeClass}`}>{order.outcome}</span>
+                                <div>
+                                    {market?.slug
+                                        ? <h3><Link href={`/dashboard/event/${market.slug}`}>{title}</Link></h3>
+                                        : <h3>{title}</h3>}
+                                    <p>{market?.eventTitle ?? `Condition ${order.conditionId.slice(0, 12)}…`}</p>
+                                </div>
                             </div>
                             <span className={styles.status}><span />{order.status}</span>
                         </div>
@@ -55,20 +139,20 @@ export default function TradesPage() {
 
                         <div className={styles.orderDetails}>
                             <div><span>Side</span><strong>{order.side}</strong></div>
-                            <div><span>Limit price</span><strong>{(Number(order.price) * 100).toFixed(1)}¢</strong></div>
-                            <div><span>Order size</span><strong>{originalSize} shares</strong></div>
-                            <div><span>Filled</span><strong>{filled} shares</strong></div>
-                            <div><span>Remaining</span><strong>{remaining} shares</strong></div>
+                            <div><span>Limit price</span><strong>{formatPrice(order.price)}</strong></div>
+                            <div><span>Order size</span><strong>{formatNumber(originalSize)} shares</strong></div>
+                            <div><span>Filled</span><strong>{formatNumber(filled)} shares</strong></div>
+                            <div><span>Remaining</span><strong>{formatNumber(remaining)} shares</strong></div>
                             <div><span>Order type</span><strong>{order.orderType}</strong></div>
                         </div>
 
                         <footer className={styles.tradeFooter}>
                             <span>Placed {formatDate(order.createdAt)}</span>
-                            <span>Live update: {latest.orderEventType.toLowerCase()} · {latest.status?.toLowerCase()}</span>
+                            {order.expiresAt && <span>Expires {formatDate(order.expiresAt)}</span>}
                         </footer>
                     </article>;
                 })}
-            </div>
+            </div> : result.status === "ready" ? <p className={styles.empty}>There are no active orders on this Polymarket account.</p> : null}
         </section>
     </main>;
 }

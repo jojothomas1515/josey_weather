@@ -132,6 +132,7 @@ export function MarketTradeButtons({
 }
 
 function formatPrice(price: string | null) {
+    if (price === null || !price.trim()) return "Price unavailable";
     const value = Number(price);
     return Number.isFinite(value) ? (value * 100).toFixed(2) + "¢" : "Price unavailable";
 }
@@ -155,11 +156,13 @@ function TradeModal({
     const [amountMode, setAmountMode] = useState<"usd" | "shares">("usd");
     const [amount, setAmount] = useState("");
     const [orderState, orderAction, pending] = useActionState(placePolymarketOrder, initialOrderState);
-    const price = Number(outcome.price);
+    const price = outcome.price?.trim() ? Number(outcome.price) : Number.NaN;
     const amountValue = Number(amount);
-    const estimatedUsd = Number.isFinite(amountValue) && Number.isFinite(price)
-        ? amountMode === "shares" ? amountValue * price : amountValue
-        : 0;
+    const estimatedUsd = amountValue > 0
+        ? amountMode === "shares"
+            ? Number.isFinite(price) ? amountValue * price : null
+            : amountValue
+        : null;
     const setupRequired = needsSetup || orderState.status === "setup-required";
 
     useEffect(() => {
@@ -219,9 +222,17 @@ function TradeModal({
                 />
                 <div className={modalStyles.estimate}>
                     <span>Estimated order value</span>
-                    <strong>{"$" + estimatedUsd.toFixed(2)}</strong>
+                    <strong>{estimatedUsd === null
+                        ? amountValue > 0 ? "Current quote unavailable" : "—"
+                        : "$" + estimatedUsd.toFixed(2)}</strong>
                 </div>
-                <p className={modalStyles.fokNote}>Market order · Fill or Kill. The order fills fully at the available price or is canceled.</p>
+                <p className={modalStyles.fokNote}>
+                    {estimatedUsd !== null
+                        ? estimatedUsd < 1
+                            ? "Marketable limit order · Fill or Kill with a one-cent price cap."
+                            : "Market order · Fill or Kill. The order fills fully at the available price or is canceled."
+                        : "Order type is based on the estimated USD order value."}
+                </p>
                 {orderState.message && <p className={orderState.status === "error" || setupRequired ? modalStyles.error : modalStyles.success} role={setupRequired || orderState.status === "error" ? "alert" : "status"}>{orderState.message}</p>}
                 <button className={modalStyles.submit} type="submit" disabled={pending || setupRequired || !amount || Number(amount) <= 0 || !outcome.tokenId}>
                     {pending ? "Placing order…" : "Buy " + outcome.label}

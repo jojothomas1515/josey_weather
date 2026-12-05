@@ -5,6 +5,7 @@ import {
     createSecureClient,
     OrderSide,
     OrderType,
+    WalletType,
     type SecureClient,
     type SecureClientOptions,
 } from "@polymarket/client";
@@ -16,6 +17,21 @@ type OptionsWithoutSigner<T> = T extends { signer: unknown } ? Omit<T, "signer">
 type PolyMarketSecureOptions = OptionsWithoutSigner<SecureClientOptions>;
 type ApiCredentials = Awaited<ReturnType<typeof createSecureClient>>["credentials"];
 type OrderResponse = Awaited<ReturnType<SecureClient["placeMarketOrder"]>>;
+
+export type PolymarketOpenOrder = {
+    id: string;
+    assetId: string;
+    conditionId: string;
+    side: string;
+    price: string;
+    originalSize: string;
+    sizeMatched: string;
+    outcome: string;
+    orderType: string;
+    status: string;
+    createdAt: string;
+    expiresAt?: string;
+};
 
 export function toPolymarketApiCredentials(credentials: { key: string; secret: string; passphrase: string }): ApiCredentials {
     return {
@@ -74,6 +90,22 @@ export class PolyMarketSecure {
         return client.fetchPrice({ assetId, side: OrderSide.BUY });
     }
 
+    async listOpenOrders(privateKey: string) {
+        const client = await this.connect(privateKey);
+        const paginator = client.account.walletType === WalletType.DEPOSIT_WALLET
+            ? client.listWalletOpenOrders()
+            : client.listOpenOrders();
+        const orders: PolymarketOpenOrder[] = [];
+        let limitReached = false;
+
+        for await (const page of paginator) {
+            orders.push(...page.items);
+            limitReached ||= page.limitReached ?? false;
+        }
+
+        return { orders, limitReached };
+    }
+
     async placeMarketOrder(privateKey: string, assetId: string, amount: number): Promise<OrderResponse> {
         const client = await this.connect(privateKey);
         return client.placeMarketOrder({
@@ -90,12 +122,11 @@ export class PolyMarketSecure {
         amount: number,
         buyPrice: number,
     ): Promise<OrderResponse> {
-        if (!Number.isFinite(buyPrice) || buyPrice <= 0 || buyPrice >= 1) {
+        if (!Number.isFinite(buyPrice) || buyPrice <= 0 || buyPrice > 1) {
             throw new Error("A current buy quote is unavailable for this outcome.");
         }
 
-        const maxPrice = Math.round((buyPrice + 0.01) * 10_000) / 10_000;
-        if (maxPrice > 1) throw new Error("The one-cent price cap exceeds the maximum outcome price.");
+        const maxPrice = Math.min(1, Math.round((buyPrice + 0.01) * 10_000) / 10_000);
 
         const client = await this.connect(privateKey);
         return client.placeMarketOrder({
