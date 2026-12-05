@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
     trackPolymarketTrade,
@@ -29,12 +29,31 @@ export default function TrackPolymarketTradeButton({ orderId, alreadyTracked }: 
         initialState,
     );
 
+    useEffect(() => {
+        if (!isOpen) return;
+        const closeOnEscape = (event: KeyboardEvent) => {
+            if (event.key === "Escape" && !pending) setIsOpen(false);
+        };
+        window.addEventListener("keydown", closeOnEscape);
+        return () => window.removeEventListener("keydown", closeOnEscape);
+    }, [isOpen, pending]);
+
     if (alreadyTracked) return <span className={styles.trackedLabel}>Target saved</span>;
 
     return <div className={styles.trackControl}>
-        {!isOpen ? <button className={styles.trackButton} type="button" onClick={() => setIsOpen(true)}>
+        <button className={styles.trackButton} type="button" onClick={() => setIsOpen(true)}>
             Track for take profit
-        </button> : <form action={action} className={styles.trackForm}>
+        </button>
+        {isOpen && <div className={styles.modalBackdrop} onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !pending) setIsOpen(false);
+        }}>
+        <section className={styles.trackModal} role="dialog" aria-modal="true" aria-labelledby={`track-title-${orderId}`}>
+            <div className={styles.modalHeading}>
+                <div><p className={styles.modalEyebrow}>Automated take profit</p><h2 id={`track-title-${orderId}`}>Track this filled order</h2></div>
+                <button className={styles.modalClose} type="button" onClick={() => setIsOpen(false)} disabled={pending} aria-label="Close dialog">×</button>
+            </div>
+            <p className={styles.modalDescription}>Choose when the bot should sell these shares. The order is saved to your account and can be managed from Settings.</p>
+            <form action={action} className={styles.trackForm}>
             <input type="hidden" name="orderId" value={orderId} />
             <label>Take-profit target
                 <select
@@ -57,9 +76,11 @@ export default function TrackPolymarketTradeButton({ orderId, alreadyTracked }: 
                     {pending ? "Saving…" : "Save take-profit target"}
                 </button>
             </div>
-        </form>}
+            </form>
         {state.message && <p className={state.status === "error" || state.status === "setup-required" ? styles.errorText : styles.successText} role={state.status === "error" || state.status === "setup-required" ? "alert" : "status"}>
             {state.message}
         </p>}
+        </section>
+        </div>}
     </div>;
 }

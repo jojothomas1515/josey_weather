@@ -62,7 +62,7 @@ export async function trackPolymarketTrade(
             .limit(1);
         if (existing.length) return { status: "error", message: "This order is already tracked." };
 
-        await db.insert(trackedTrades).values({
+        const [inserted] = await db.insert(trackedTrades).values({
             userId,
             orderId: order.orderId,
             conditionId: order.conditionId,
@@ -76,7 +76,11 @@ export async function trackPolymarketTrade(
             targetProfitPricePerShare: parsed.data.exitProfitMode === "price_per_share"
                 ? String(parsed.data.targetProfitPricePerShare)
                 : null,
-        });
+        }).onConflictDoNothing({
+            target: [trackedTrades.userId, trackedTrades.orderId],
+        }).returning({ id: trackedTrades.id });
+
+        if (!inserted) return { status: "error", message: "This order is already tracked." };
 
         revalidatePath("/dashboard/trades");
         return { status: "success", message: "Trade details and take-profit target saved." };

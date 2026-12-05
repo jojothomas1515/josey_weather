@@ -7,6 +7,32 @@ import { isBotType, type BotType } from "@/bot/registry";
 
 const BOT_LEASE_SECONDS = 60;
 
+export type BotRuntimeStatus = {
+    desiredState: "running" | "stopped";
+    workerActive: boolean;
+    lastError: string | null;
+};
+
+export async function getBotRuntimeStatus(userId: string, botType: string): Promise<BotRuntimeStatus> {
+    if (!userId.trim()) throw new Error("A user ID is required.");
+    if (!isBotType(botType)) throw new Error(`Unknown bot type: ${botType}`);
+
+    const [row] = await db.select({
+        desiredState: botRuntime.desiredState,
+        workerActive: sql<boolean>`coalesce(${botRuntime.leaseExpiresAt} > now(), false)`,
+        lastError: botRuntime.lastError,
+    }).from(botRuntime).where(and(
+        eq(botRuntime.userId, userId),
+        eq(botRuntime.botType, botType),
+    )).limit(1);
+
+    return {
+        desiredState: row?.desiredState ?? "stopped",
+        workerActive: Boolean(row?.workerActive),
+        lastError: row?.lastError ?? null,
+    };
+}
+
 export async function requestBotStart(userId: string, botType: string): Promise<void> {
     if (!userId.trim()) throw new Error("A user ID is required.");
     if (!isBotType(botType)) throw new Error(`Unknown bot type: ${botType}`);

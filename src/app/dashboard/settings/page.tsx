@@ -2,23 +2,25 @@ import { Suspense } from "react";
 import { getCurrentSession } from "@/lib/get-current-session";
 import { getExploreQuery } from "@/lib/explore-settings";
 import { getPolymarketAccountStatus, getSavedPolymarketApiCredentials } from "@/lib/polymarket-account";
+import { getBotRuntimeStatus } from "@/bot/control";
 import SettingsForms from "./SettingsForms";
 import styles from "./Settings.module.css";
 
 async function UserSettings() {
     const session = await getCurrentSession();
-    const initialExplore = await getExploreQuery(session?.user.id);
-    const credentialStatus = session?.user.id
-        ? await getPolymarketAccountStatus(session.user.id)
-        : { hasApiCredentials: false, hasSignerKey: false };
-    const initialApiCredentials = session?.user.id
-        ? await getSavedPolymarketApiCredentials(session.user.id)
-        : null;
+    const userId = session?.user.id;
+    const [initialExplore, credentialStatus, initialApiCredentials, initialBotStatus] = await Promise.all([
+        getExploreQuery(userId),
+        userId ? getPolymarketAccountStatus(userId) : Promise.resolve({ hasApiCredentials: false, hasSignerKey: false }),
+        userId ? getSavedPolymarketApiCredentials(userId) : Promise.resolve(null),
+        userId ? getBotRuntimeStatus(userId, "tracked-trades") : Promise.resolve({ desiredState: "stopped" as const, workerActive: false, lastError: null }),
+    ]);
     return <SettingsForms
         initialExplore={initialExplore}
         initialUser={{ name: session?.user.name ?? "", email: session?.user.email ?? "" }}
         credentialStatus={credentialStatus}
         initialApiCredentials={initialApiCredentials}
+        initialBotStatus={initialBotStatus}
     />;
 }
 

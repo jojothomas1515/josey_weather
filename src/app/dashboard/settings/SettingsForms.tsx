@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { changePassword, updateProfile, type AccountActionState } from "@/actions/account.actions";
 import { savePolymarketCredentials, type PolymarketCredentialsActionState } from "@/actions/polymarket.actions";
 import { saveExplorePreference, type ExplorePreferenceActionState } from "@/actions/settings.actions";
+import TrackedTradesBotControls from "@/components/dashboard/settings/TrackedTradesBotControls";
 import styles from "./Settings.module.css";
 
 const initialCredentialsState: PolymarketCredentialsActionState = {
@@ -18,11 +19,12 @@ function keepFormLocal(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
 }
 
-export default function SettingsForms({ initialExplore, initialUser, credentialStatus, initialApiCredentials }: {
+export default function SettingsForms({ initialExplore, initialUser, credentialStatus, initialApiCredentials, initialBotStatus }: {
     initialExplore: string;
     initialUser: { name: string; email: string };
     credentialStatus: { hasApiCredentials: boolean; hasSignerKey: boolean };
     initialApiCredentials: { apiKey: string; secret: string; passphrase: string } | null;
+    initialBotStatus: { desiredState: "running" | "stopped"; workerActive: boolean; lastError: string | null };
 }) {
     const router = useRouter();
     const [activeTab, setActiveTab] = useState<"polymarket" | "account">("polymarket");
@@ -131,6 +133,17 @@ export default function SettingsForms({ initialExplore, initialUser, credentialS
                 <label htmlFor="temperature-unit">Temperature unit<select id="temperature-unit" name="temperatureUnit" defaultValue="celsius"><option value="celsius">Celsius (°C)</option><option value="fahrenheit">Fahrenheit (°F)</option></select></label>
                 <div className={styles.formFooter}><span>Location and unit preferences are not connected yet.</span><button type="submit">Save preferences</button></div>
             </form>
+        </section>
+
+        <section className={styles.section} aria-labelledby="tracked-bot-heading">
+            <div className={styles.sectionHeading}>
+                <span className={styles.step}>03</span>
+                <div><h2 id="tracked-bot-heading">Tracked-trades bot</h2><p>Automatically sell tracked trades when their take-profit target is reached.</p></div>
+            </div>
+            <TrackedTradesBotControls
+                status={initialBotStatus}
+                canStart={credentialStatus.hasApiCredentials && credentialStatus.hasSignerKey}
+            />
         </section>
         </div>}
 

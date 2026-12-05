@@ -1,0 +1,9 @@
+.panel { display: flex; flex-direction: column; align-items: flex-start; gap: .7rem; padding: 1rem; border: var(--border); border-radius: .85rem; background: var(--surface); }
+.statusLine { display: flex; align-items: center; gap: .5rem; font-size: .9rem; }
+.indicator { width: .55rem; height: .55rem; border-radius: 50%; background: #a0a0a0; }
+.active { background: #38a765; box-shadow: 0 0 0 3px rgba(56, 167, 101, .14); }
+.hint, .error { margin: 0; color: var(--dull); font-size: .82rem; line-height: 1.45; }
+.error { color: var(--error); }
+.panel button { min-height: 2.55rem; padding: .6rem .9rem; border: 0; border-radius: .65rem; background: var(--foreground); color: var(--background); font: inherit; font-size: .84rem; font-weight: 650; cursor: pointer; }
+.panel button:disabled { cursor: wait; opacity: .6; }
+.panel button:focus-visible { outline: 2px solid var(--foreground); outline-offset: 3px; }
