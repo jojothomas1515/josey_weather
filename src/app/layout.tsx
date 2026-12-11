@@ -1,8 +1,8 @@
 import type {Metadata} from "next";
-import {Aladin} from "next/font/google";
+import {Lato} from "next/font/google";
 import "./globals.css";
 
-const la_belle = Aladin({
+const la_belle = Lato({
     variable: "--font-label",
     weight: ["400"],
     subsets: ["latin"],

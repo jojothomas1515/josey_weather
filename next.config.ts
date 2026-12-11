@@ -4,7 +4,7 @@ const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
-  allowedDevOrigins: ["192.168.1.190"],
+  allowedDevOrigins: ["192.168.1.190", "*.ngrok-free.dev"],
   images: {
     remotePatterns: [
       {hostname: "*"}
