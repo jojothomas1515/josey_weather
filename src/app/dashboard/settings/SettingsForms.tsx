@@ -12,6 +12,7 @@ const initialCredentialsState: PolymarketCredentialsActionState = {
     status: "idle",
     message: "",
 };
+const emptyApiCredentials = { apiKey: "", secret: "", passphrase: "" };
 const initialExploreState: ExplorePreferenceActionState = { status: "idle", message: "" };
 const initialAccountState: AccountActionState = { status: "idle", message: "" };
 
@@ -19,18 +20,17 @@ function keepFormLocal(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
 }
 
-export default function SettingsForms({ initialExplore, initialUser, credentialStatus, initialApiCredentials, initialBotStatus }: {
+export default function SettingsForms({ initialExplore, initialUser, credentialStatus, initialBotStatus }: {
     initialExplore: string;
     initialUser: { name: string; email: string };
     credentialStatus: { hasApiCredentials: boolean; hasSignerKey: boolean };
-    initialApiCredentials: { apiKey: string; secret: string; passphrase: string } | null;
     initialBotStatus: { desiredState: "running" | "stopped"; workerActive: boolean; lastError: string | null };
 }) {
     const router = useRouter();
     const [activeTab, setActiveTab] = useState<"polymarket" | "account">("polymarket");
-    const [credentialMode, setCredentialMode] = useState<"derive" | "manual">(initialApiCredentials ? "manual" : "derive");
+    const [credentialMode, setCredentialMode] = useState<"derive" | "manual">("derive");
     const [showApiCredentials, setShowApiCredentials] = useState(false);
-    const [apiCredentials, setApiCredentials] = useState(initialApiCredentials ?? { apiKey: "", secret: "", passphrase: "" });
+    const [apiCredentials, setApiCredentials] = useState(emptyApiCredentials);
     const privateKeyInputRef = useRef<HTMLInputElement>(null);
     const [explore, setExplore] = useState(initialExplore);
     const [credentialsState, credentialsAction, credentialsPending] = useActionState(
@@ -38,7 +38,8 @@ export default function SettingsForms({ initialExplore, initialUser, credentialS
             const result = await savePolymarketCredentials(previousState, formData);
             if (result.status === "success") {
                 if (privateKeyInputRef.current) privateKeyInputRef.current.value = "";
-                if (result.savedCredentials) setApiCredentials(result.savedCredentials);
+                setApiCredentials(emptyApiCredentials);
+                setShowApiCredentials(false);
                 router.refresh();
             }
             return result;
@@ -90,7 +91,7 @@ export default function SettingsForms({ initialExplore, initialUser, credentialS
                 </label>
                 {credentialMode === "manual" && <>
                     <button className={styles.revealCredentials} type="button" aria-pressed={showApiCredentials} onClick={() => setShowApiCredentials((show) => !show)}>
-                        {showApiCredentials ? "Hide saved API credentials" : "Show saved API credentials"}
+                        {showApiCredentials ? "Hide API credentials" : "Show API credentials"}
                     </button>
                     <label className={styles.full} htmlFor="polymarket-api-key">API key
                         <input id="polymarket-api-key" name="apiKey" type={showApiCredentials ? "text" : "password"} autoComplete="off" value={apiCredentials.apiKey} onChange={(event) => setApiCredentials((current) => ({ ...current, apiKey: event.target.value }))} required />

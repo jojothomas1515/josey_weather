@@ -17,7 +17,6 @@ import { revalidatePath } from "next/cache";
 export type PolymarketCredentialsActionState = {
     status: "idle" | "confirmation-required" | "success" | "error";
     message: string;
-    savedCredentials?: { apiKey: string; secret: string; passphrase: string };
 };
 
 function confirmationRequired(): PolymarketCredentialsActionState {
@@ -100,11 +99,6 @@ export async function savePolymarketCredentials(
         return {
             status: "success",
             message: "Polymarket credentials connected successfully.",
-            savedCredentials: {
-                apiKey: apiCredentials.key,
-                secret: apiCredentials.secret,
-                passphrase: apiCredentials.passphrase,
-            },
         };
     } catch (error) {
         if (error instanceof CredentialsEncryptionConfigurationError) {

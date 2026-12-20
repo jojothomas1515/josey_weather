@@ -19,27 +19,6 @@ export type PolymarketAccountStatus = {
     hasSignerKey: boolean;
 };
 
-export type SavedPolymarketApiCredentials = {
-    apiKey: string;
-    secret: string;
-    passphrase: string;
-};
-
-export async function getSavedPolymarketApiCredentials(userId: string): Promise<SavedPolymarketApiCredentials | null> {
-    const [row] = await db.select({
-        apiKey: polymarketCredentials.apiKey,
-        secret: polymarketCredentials.secret,
-        passphrase: polymarketCredentials.passphrase,
-    }).from(polymarketCredentials).where(eq(polymarketCredentials.userId, userId)).limit(1);
-    if (!row) return null;
-
-    return {
-        apiKey: decryptPolymarketCredential(row.apiKey),
-        secret: decryptPolymarketCredential(row.secret),
-        passphrase: decryptPolymarketCredential(row.passphrase),
-    };
-}
-
 export async function getPolymarketAccountStatus(userId: string): Promise<PolymarketAccountStatus> {
     const [row] = await db.select({
         apiKey: polymarketCredentials.apiKey,

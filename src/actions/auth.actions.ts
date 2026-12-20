@@ -2,6 +2,7 @@
 import auth from "@/lib/auth";
 import {LoginSchema, SignupSchema} from "@/validators/auth.validator";
 import {ZodError} from "zod";
+import {headers} from "next/headers";
 import {redirect} from "next/navigation";
 import {APIError, BetterAuthError} from "better-auth";
 
@@ -48,11 +49,11 @@ export async function signupUser(_state: AuthActionState, formData: FormData): P
     return redirect("/login");
 }
 
-export async function logout() {
+export async function logout(): Promise<AuthActionState> {
     try {
-        await auth.api.signOut()
-    } catch (error) {
-        console.log(error);
+        await auth.api.signOut({headers: await headers()});
+    } catch {
+        return {error: "Could not log out. Try again."};
     }
-    return "answer";
+    return redirect("/login");
 }
