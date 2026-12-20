@@ -23,6 +23,7 @@ let reports: ReturnType<typeof captureReports> | undefined;
 const fake = {
     connect: () => connect(),
     getCurrentPositionSize: async () => held,
+    listFilledBuys: async () => ["a", "b"].map((orderId) => ({ orderId, filledShares: "50" })),
     placeMarketSellOrder: async (_key: string, assetId: string, shares: number, minPrice: number) => {
         sells.push({ assetId, shares, minPrice });
         return respond();

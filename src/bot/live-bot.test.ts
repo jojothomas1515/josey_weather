@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { afterEach, before, beforeEach, test } from "node:test";
 import type { PGlite } from "@electric-sql/pglite";
 import { UserInputError } from "@polymarket/client";
+import { createLiveExecutor } from "@/bot/executors/live";
 import { startTrackedTradeBot, type TrackedTradeBotHandle } from "@/bot/tracked-trade-bot";
 import { encryptPolymarketCredential } from "@/lib/polymarket-credentials-crypto";
 import { PolyMarketSecure } from "@/services/polymarket-secure";
@@ -21,6 +22,8 @@ let heldShares: number;
 let sellResponse: () => unknown;
 let exitOrder: unknown;
 let readBook: () => unknown;
+let readBuys: () => [orderId: string, shares: string][];
+let marketClosed: boolean;
 
 before(async () => {
     const context = await createTestDatabase();
@@ -29,6 +32,7 @@ before(async () => {
     Object.assign(PolyMarketSecure.prototype, {
         connect: async () => ({}),
         getCurrentPositionSize: async () => heldShares,
+        listFilledBuys: async () => readBuys().map(([orderId, filledShares]) => ({ orderId, filledShares })),
         fetchOrder: async () => exitOrder,
         placeMarketSellOrder: async (_key: string, assetId: string, shares: number, minimumPrice: number) => {
             sells.push({ assetId, shares, minimumPrice });
@@ -49,7 +53,12 @@ beforeEach(async () => {
     sellResponse = () => ({ ok: true, status: "matched", orderId: "exit-1" });
     exitOrder = undefined;
     readBook = () => ({ tickSize: 0.01 });
-    prices = fakeMarketPrices({ fetchOrderBook: async () => readBook() });
+    readBuys = () => [["entry-1", "50"]];
+    marketClosed = false;
+    prices = fakeMarketPrices({
+        fetchOrderBook: async () => readBook(),
+        listMarkets: () => ({ firstPage: async () => ({ items: [{ conditionId: "condition", state: { closed: marketClosed } }] }) }),
+    });
     reports = captureReports();
 });
 
@@ -235,4 +244,126 @@ test("a target with no valid price above it sends nothing", async () => {
     await reports.waitFor(/no valid price at or above the target/);
     assert.equal(sells.length, 0);
     assert.equal((await trade()).status, "tracking");
+});
+
+async function addRebuy(target = 0.60) {
+    await client.query(`INSERT INTO tracked_trades (user_id, order_id, condition_id, asset_id, entry_price_per_share, entry_shares, exit_profit_mode, target_profit_price_per_share)
+        VALUES ('ann', 'entry-2', 'condition', 'asset', 0.50, 30, 'price_per_share', $1)`, [target]);
+}
+
+async function tradeStatuses() {
+    const { rows } = await client.query<{ order_id: string; status: string }>("SELECT order_id, status FROM tracked_trades ORDER BY order_id");
+    return rows.map((row) => `${row.order_id} ${row.status}`);
+}
+
+test("an old target never sells shares bought after its own were sold on Polymarket", async () => {
+    heldShares = 30;
+    readBuys = () => [["entry-2", "30"], ["entry-1", "50"]];
+    await addTrade();
+    await addRebuy();
+    await start();
+    await prices.bid("asset", "0.45");
+    await reports.waitFor(/newer shares were left alone/);
+    assert.equal(sells.length, 0);
+    assert.deepEqual(await tradeStatuses(), ["entry-1 tracking", "entry-2 tracking"]);
+    await prices.bid("asset", "0.60");
+    await reports.waitFor(/closed after its take-profit order filled/);
+    assert.deepEqual(sells, [{ assetId: "asset", shares: 30, minimumPrice: 0.6 }]);
+    assert.deepEqual(await tradeStatuses(), ["entry-1 tracking", "entry-2 closed"]);
+});
+
+test("after a partial sale on Polymarket only what is left of that buy is sold", async () => {
+    heldShares = 45;
+    readBuys = () => [["entry-2", "30"], ["entry-1", "50"]];
+    await addTrade();
+    await start();
+    await prices.bid("asset", "0.45");
+    await reports.waitFor(/closed after its take-profit order filled/);
+    assert.equal(sells[0].shares, 15);
+});
+
+test("nothing is sold when the buys cannot be read or do not include this one", async () => {
+    readBuys = () => { throw new Error("offline"); };
+    await addTrade();
+    await start();
+    await prices.bid("asset", "0.45");
+    await reports.waitFor(/Could not prepare the tracked-trade close/);
+    readBuys = () => [];
+    await prices.bid("asset", "0.46");
+    await reports.waitFor(/did not return this trade's buy order/);
+    assert.equal(sells.length, 0);
+    assert.equal((await trade()).status, "tracking");
+});
+
+async function cleaner() {
+    const { removeOutdated } = await createLiveExecutor("ann");
+    return removeOutdated!;
+}
+
+test("a target is removed only after three checks in a row find its shares gone", async () => {
+    await addTrade();
+    const check = await cleaner();
+    heldShares = 0;
+    await check();
+    await check();
+    heldShares = 50;
+    await check();
+    heldShares = 0;
+    await check();
+    await check();
+    readBuys = () => { throw new Error("offline"); };
+    await check();
+    readBuys = () => [["entry-1", "50"]];
+    await check();
+    await check();
+    assert.deepEqual(await tradeStatuses(), ["entry-1 tracking"]);
+    await check();
+    assert.deepEqual(await tradeStatuses(), []);
+    assert.equal(sells.length, 0);
+});
+
+test("cleanup removes an old target after a rebuy and keeps the new one", async () => {
+    heldShares = 30;
+    readBuys = () => [["entry-2", "30"], ["entry-1", "50"]];
+    await addTrade();
+    await addRebuy();
+    const check = await cleaner();
+    for (let index = 0; index < 4; index += 1) await check();
+    assert.deepEqual(await tradeStatuses(), ["entry-2 tracking"]);
+});
+
+test("cleanup leaves targets alone during an unfinished sale or when their buy is not returned", async () => {
+    await addTrade("closing");
+    await addRebuy();
+    heldShares = 0;
+    readBuys = () => [["entry-2", "30"], ["entry-1", "50"]];
+    const check = await cleaner();
+    for (let index = 0; index < 4; index += 1) await check();
+    assert.deepEqual(await tradeStatuses(), ["entry-1 closing", "entry-2 tracking"]);
+    await client.exec("DELETE FROM tracked_trades WHERE order_id = 'entry-1'");
+    readBuys = () => [];
+    for (let index = 0; index < 4; index += 1) await check();
+    assert.deepEqual(await tradeStatuses(), ["entry-2 tracking"]);
+});
+
+test("the running bot removes targets in a market that has ended, and stops checking when stopped", async (context) => {
+    context.mock.timers.enable({ apis: ["setInterval"] });
+    marketClosed = true;
+    await addTrade();
+    await start();
+    for (let minute = 1; minute <= 3; minute += 1) {
+        assert.deepEqual(await tradeStatuses(), ["entry-1 tracking"]);
+        context.mock.timers.tick(60_000);
+        // Lets this check finish before the next minute.
+        for (let turn = 0; turn < 50; turn += 1) await new Promise((resolve) => setImmediate(resolve));
+    }
+    await reports.waitFor(/its market has ended/);
+    assert.deepEqual(await tradeStatuses(), []);
+    await handle?.stop();
+    await addTrade();
+    for (let minute = 1; minute <= 4; minute += 1) {
+        context.mock.timers.tick(60_000);
+        await new Promise((resolve) => setImmediate(resolve));
+    }
+    assert.deepEqual(await tradeStatuses(), ["entry-1 tracking"]);
 });

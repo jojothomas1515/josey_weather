@@ -20,11 +20,11 @@ export function targetCoverage(held: number, targeted: number): "none" | "some" 
 }
 
 /**
- * Picks the buys that make up the shares still held and have no target yet. `buys` must be newest first:
- * older buys are assumed to have been sold first. A buy only partly held is given its remaining shares.
+ * Picks the buys that make up the shares still held. `buys` must be newest first: older buys are assumed
+ * to have been sold first. A buy only partly held is given its remaining shares.
  * `targetStatus` is the status of the buy's target, if it has one.
  */
-export function buysToTrack<T extends { shares: string; targetStatus?: string }>(
+export function buysStillHeld<T extends { shares: string; targetStatus?: string }>(
     held: number,
     buys: readonly T[],
 ): { buy: T; shares: string }[] {
@@ -35,10 +35,13 @@ export function buysToTrack<T extends { shares: string; targetStatus?: string }>
         if (buy.targetStatus === "closed") continue;
         if (!(remaining >= MIN_SHARES)) break;
         const bought = Number(buy.shares);
-        if (buy.targetStatus === undefined) {
-            picked.push({ buy, shares: bought <= remaining ? buy.shares : remaining.toFixed(6) });
-        }
+        picked.push({ buy, shares: bought <= remaining ? buy.shares : remaining.toFixed(6) });
         remaining -= bought;
     }
     return picked;
+}
+
+/** The buys still held that have no target yet. */
+export function buysToTrack<T extends { shares: string; targetStatus?: string }>(held: number, buys: readonly T[]) {
+    return buysStillHeld(held, buys).filter(({ buy }) => buy.targetStatus === undefined);
 }

@@ -21,5 +21,7 @@ export type TradeExecutor = {
     /** Finishes work left over from an earlier run and returns the outcomes that must not be sold. */
     reconcile: () => Promise<string[]>;
     listTracking: () => Promise<WatchedTrade[]>;
+    /** Removes targets whose shares were sold elsewhere or whose market has ended. Called about once a minute. */
+    removeOutdated?: () => Promise<void>;
     close: (trade: WatchedTrade, minimumPrice: number, signal: AbortSignal) => Promise<CloseOutcome>;
 };

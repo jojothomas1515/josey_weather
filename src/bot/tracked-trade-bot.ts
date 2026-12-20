@@ -5,6 +5,7 @@ import { report } from "@/bot/report";
 import publicClient from "@/services/polymarket";
 
 const REFRESH_INTERVAL_MS = 15_000;
+const OUTDATED_CHECK_INTERVAL_MS = 60_000;
 const RECONNECT_INTERVAL_MS = 5_000;
 
 type MarketSubscription = Awaited<ReturnType<typeof publicClient.client.subscribe>>;
@@ -63,6 +64,8 @@ async function createTrackedTradeBot(userId: string, mode: BotMode): Promise<Tra
     let subscribedAssetIds: string[] = [];
     let refreshTimer: ReturnType<typeof setInterval> | undefined;
     let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
+    let outdatedTimer: ReturnType<typeof setInterval> | undefined;
+    let outdatedCheck: Promise<void> | undefined;
     let refreshInProgress = false;
     const shutdownController = new AbortController();
     const trades = new Map<string, WatchedTrade>();
@@ -76,12 +79,14 @@ async function createTrackedTradeBot(userId: string, mode: BotMode): Promise<Tra
         generation += 1;
         if (refreshTimer) clearInterval(refreshTimer);
         if (reconnectTimer) clearTimeout(reconnectTimer);
+        if (outdatedTimer) clearInterval(outdatedTimer);
         refreshTimer = undefined;
+        outdatedTimer = undefined;
         reconnectTimer = undefined;
         const current = subscription;
         subscription = undefined;
         if (current) await current.close().catch(() => undefined);
-        await Promise.allSettled([...assetQueues.values()]);
+        await Promise.allSettled([...assetQueues.values(), outdatedCheck]);
         if (runningBots.get(userId) === handle) runningBots.delete(userId);
     };
 
@@ -190,11 +195,19 @@ async function createTrackedTradeBot(userId: string, mode: BotMode): Promise<Tra
         }
     }
 
+    const checkOutdated = () => {
+        if (stopped || outdatedCheck || !executor.removeOutdated) return;
+        outdatedCheck = executor.removeOutdated()
+            .catch(() => report("warn", "Could not check for targets that are out of date."))
+            .finally(() => { outdatedCheck = undefined; });
+    };
+
     runningBots.set(userId, handle);
     try {
         for (const assetId of await executor.reconcile()) uncertainAssets.add(assetId);
         await refresh();
         refreshTimer = setInterval(() => void refresh(), REFRESH_INTERVAL_MS);
+        if (executor.removeOutdated) outdatedTimer = setInterval(checkOutdated, OUTDATED_CHECK_INTERVAL_MS);
         return handle;
     } catch (error) {
         await stop();
