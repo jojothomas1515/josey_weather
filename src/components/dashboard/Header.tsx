@@ -4,6 +4,7 @@ import {ProfileIcon} from "@/icons/ProfileIcon";
 import Link from "next/link";
 import {useActionState} from "react";
 import {logout} from "@/actions/auth.actions";
+import {tradesUrl} from "@/lib/trades-url";
 import {useTradingMode} from "@/lib/trading-mode";
 
 function formatUsd(value: string) {
@@ -25,7 +26,7 @@ export function Header({name, email, polymarketBalance, balanceStatus, paperBala
             <Link href="/dashboard" aria-label="Joey dashboard home"><h1>JOEY</h1></Link>
         </div>
         <nav className={styles.nav}>
-            <Link href={tradingMode ? `/dashboard/trades?view=${tradingMode}` : "/dashboard/trades"}>Trades</Link>
+            <Link href={tradingMode ? tradesUrl(tradingMode) : "/dashboard/trades"}>Trades</Link>
         </nav>
         <div className={styles.balance}>
             <span>{tradingMode === "paper" ? "Paper balance" : tradingMode === "live" ? "Polymarket balance" : "Balance"}</span>

@@ -1,4 +1,6 @@
 import MarketTitle from "@/components/dashboard/trades/MarketTitle";
+import Link from "next/link";
+import { tradesUrl, type TradesTab } from "@/lib/trades-url";
 import styles from "@/app/dashboard/trades/Trades.module.css";
 
 type TrackedTradeDisplay = {
@@ -36,15 +38,21 @@ function date(value: string) {
         : "Unknown date";
 }
 
-export default function TrackedTradesSection({ trades, mode = "live" }: {
+/** Shows targets still being watched on the open tab, and finished ones in the history. */
+export default function TrackedTradesSection({ trades: allTrades, mode, tab }: {
     trades: TrackedTradeDisplay[];
-    mode?: "live" | "paper";
+    mode: "live" | "paper";
+    tab: TradesTab;
 }) {
+    const isHistory = tab === "history";
+    const trades = allTrades.filter((trade) => (trade.status === "closed") === isHistory);
+    if (isHistory && !trades.length) return null;
+
     return <section className={`${styles.trades} ${styles.trackedSection}`} aria-labelledby="tracked-heading">
         <div className={styles.listHeading}>
             <div>
-                <h2 id="tracked-heading">{mode === "paper" ? "Tracked paper trades" : "Tracked trades"}</h2>
-                <p>{mode === "paper"
+                <h2 id="tracked-heading">{isHistory ? "Closed targets" : mode === "paper" ? "Tracked paper trades" : "Tracked trades"}</h2>
+                <p>{isHistory ? "Tracked trades the bot has sold." : mode === "paper"
                     ? "Take-profit targets for the bot to sell on paper."
                     : "Polymarket order details and take-profit settings saved to your account."}</p>
             </div>
@@ -75,8 +83,6 @@ export default function TrackedTradesSection({ trades, mode = "live" }: {
                     </footer>
                 </article>;
             })}
-        </div> : <p className={styles.empty}>{mode === "paper"
-            ? "Choose a paper buy from your history below to save its take-profit target."
-            : "Choose a filled buy order above to save its take-profit target."}</p>}
+        </div> : <p className={styles.empty}>No targets are being tracked. Choose a buy in <Link href={tradesUrl(mode, "history")}>History</Link> to set one.</p>}
     </section>;
 }

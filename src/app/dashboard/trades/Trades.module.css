@@ -76,9 +76,10 @@
 @media (max-width: 760px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .orderDetails { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 520px) { .page { padding: 2rem 1rem; } .heading { align-items: flex-start; flex-direction: column; } .tradeTop { flex-direction: column; } .tradeFooter { flex-direction: column; } }
 .viewTabs { display: inline-flex; gap: .3rem; padding: .25rem; border: var(--border); border-radius: .7rem; background: var(--surface); }
-.viewTabs button { padding: .5rem 1rem; border: 0; border-radius: .5rem; background: transparent; color: var(--dull); font: inherit; font-size: .85rem; font-weight: 650; cursor: pointer; }
-.viewTabs button[aria-pressed="true"] { background: var(--background); color: var(--foreground); box-shadow: 0 2px 8px rgba(from var(--foreground) r g b / .08); }
-.viewTabs button:focus-visible { outline: 2px solid var(--foreground); outline-offset: 2px; }
+.viewTabs button, .viewTabs a { padding: .5rem 1rem; border: 0; border-radius: .5rem; background: transparent; color: var(--dull); font: inherit; font-size: .85rem; font-weight: 650; text-decoration: none; cursor: pointer; }
+.viewTabs button[aria-pressed="true"], .viewTabs a[aria-current="page"] { background: var(--background); color: var(--foreground); box-shadow: 0 2px 8px rgba(from var(--foreground) r g b / .08); }
+.sectionTabs { margin-bottom: 1.25rem; }
+.viewTabs button:focus-visible, .viewTabs a:focus-visible { outline: 2px solid var(--foreground); outline-offset: 2px; }
 .paperLimits { margin: 2rem 0 1rem; color: var(--dull); font-size: .82rem; line-height: 1.55; }
 .resetPaper p { width: 100%; font-size: .85rem; line-height: 1.45; }
 .empty a { color: var(--foreground); font-weight: 600; text-underline-offset: 3px; }

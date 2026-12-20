@@ -4,6 +4,7 @@ import type { Market } from "@polymarket/client";
 import db from "@/lib/drizzle";
 import { formatUsd } from "@/lib/format-usd";
 import { getPaperOverview } from "@/lib/paper-account";
+import type { TradesTab } from "@/lib/trades-url";
 import publicClient from "@/services/polymarket";
 import { LivePricesProvider } from "@/components/dashboard/trades/LivePrices";
 import MarketTitle from "@/components/dashboard/trades/MarketTitle";
@@ -32,7 +33,7 @@ function currentPrice(market: Market | undefined, assetId: string): number | nul
 }
 
 /** Reads paper data and public market prices only. It never contacts the user's Polymarket account. */
-export default async function PaperTradesView({ userId, bots }: { userId: string; bots: ReactNode }) {
+export default async function PaperTradesView({ userId, tab, bots }: { userId: string; tab: TradesTab; bots: ReactNode }) {
     const overview = await getPaperOverview(db, userId);
     const { positions, orders, trackedTrades } = overview;
     const conditionIds = [...positions, ...orders, ...trackedTrades].map((row) => row.conditionId);
@@ -58,40 +59,30 @@ export default async function PaperTradesView({ userId, bots }: { userId: string
     const trackedOrders = new Set(trackedTrades.map((trade) => trade.entryOrderId));
     const heldAssets = new Set(positions.map((position) => position.assetId));
 
-    return <LivePricesProvider assetIds={openPositions.map((position) => position.assetId)}>
-        <PaperSummary cash={overview.cash} startingBalance={overview.startingBalance} feesPaid={overview.feesPaid} positions={openPositions} />
+    const targets = <TrackedTradesSection mode="paper" tab={tab} trades={trackedTrades.map((trade) => {
+        const { title, eventTitle, eventSlug } = label(trade.conditionId);
+        return {
+            id: trade.id,
+            orderId: trade.entryOrderId,
+            conditionId: trade.conditionId,
+            assetId: trade.assetId,
+            entryPricePerShare: trade.entryPricePerShare,
+            entryShares: trade.entryShares,
+            exitProfitMode: trade.exitProfitMode,
+            targetProfitPercent: trade.targetProfitPercent,
+            targetProfitPricePerShare: trade.targetProfitPricePerShare,
+            status: trade.status,
+            exitOrderId: trade.exitOrderId,
+            createdAt: trade.createdAt.toISOString(),
+            closedAt: trade.closedAt?.toISOString() ?? null,
+            marketTitle: title,
+            eventTitle,
+            eventSlug,
+        };
+    })} />;
 
-        {bots}
-
-        <OpenPositions
-            heading="Paper positions"
-            positions={openPositions}
-            empty={<>No paper positions yet. <Link href="/dashboard">Open an event</Link>, choose an outcome and select Paper.</>}
-        />
-
-        <TrackedTradesSection mode="paper" trades={trackedTrades.map((trade) => {
-            const { title, eventTitle, eventSlug } = label(trade.conditionId);
-            return {
-                id: trade.id,
-                orderId: trade.entryOrderId,
-                conditionId: trade.conditionId,
-                assetId: trade.assetId,
-                entryPricePerShare: trade.entryPricePerShare,
-                entryShares: trade.entryShares,
-                exitProfitMode: trade.exitProfitMode,
-                targetProfitPercent: trade.targetProfitPercent,
-                targetProfitPricePerShare: trade.targetProfitPricePerShare,
-                status: trade.status,
-                exitOrderId: trade.exitOrderId,
-                createdAt: trade.createdAt.toISOString(),
-                closedAt: trade.closedAt?.toISOString() ?? null,
-                marketTitle: title,
-                eventTitle,
-                eventSlug,
-            };
-        })} />
-
-        <section className={`${styles.trades} ${styles.trackedSection}`} aria-labelledby="paper-history-heading">
+    if (tab === "history") return <>
+        <section className={styles.trades} aria-labelledby="paper-history-heading">
             <div className={styles.listHeading}>
                 <h2 id="paper-history-heading">Paper history</h2>
                 <span>Latest {orders.length}</span>
@@ -123,6 +114,21 @@ export default async function PaperTradesView({ userId, bots }: { userId: string
                 })}
             </div> : <p className={styles.empty}>Your paper buys, bot sells and settlements will appear here.</p>}
         </section>
+        {targets}
+    </>;
+
+    return <LivePricesProvider assetIds={openPositions.map((position) => position.assetId)}>
+        <PaperSummary cash={overview.cash} startingBalance={overview.startingBalance} feesPaid={overview.feesPaid} positions={openPositions} />
+
+        {bots}
+
+        <OpenPositions
+            heading="Paper positions"
+            positions={openPositions}
+            empty={<>No paper positions yet. <Link href="/dashboard">Open an event</Link>, choose an outcome and select Paper.</>}
+        />
+
+        {targets}
 
         <p className={styles.paperLimits}>
             Paper orders fill against the real order book and include Polymarket&apos;s taker fees. They do not use up real
