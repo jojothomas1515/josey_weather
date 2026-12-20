@@ -34,12 +34,17 @@ function date(value: string) {
         : "Unknown date";
 }
 
-export default function TrackedTradesSection({ trades }: { trades: TrackedTradeDisplay[] }) {
+export default function TrackedTradesSection({ trades, mode = "live" }: {
+    trades: TrackedTradeDisplay[];
+    mode?: "live" | "paper";
+}) {
     return <section className={`${styles.trades} ${styles.trackedSection}`} aria-labelledby="tracked-heading">
         <div className={styles.listHeading}>
             <div>
-                <h2 id="tracked-heading">Tracked trades</h2>
-                <p>Polymarket order details and take-profit settings saved to your account.</p>
+                <h2 id="tracked-heading">{mode === "paper" ? "Tracked paper trades" : "Tracked trades"}</h2>
+                <p>{mode === "paper"
+                    ? "Take-profit targets for the bot to sell on paper."
+                    : "Polymarket order details and take-profit settings saved to your account."}</p>
             </div>
         </div>
         {trades.length ? <div className={styles.list}>
@@ -68,6 +73,8 @@ export default function TrackedTradesSection({ trades }: { trades: TrackedTradeD
                     </footer>
                 </article>;
             })}
-        </div> : <p className={styles.empty}>Choose a filled buy order above to save its take-profit target.</p>}
+        </div> : <p className={styles.empty}>{mode === "paper"
+            ? "Choose a paper buy from your history below to save its take-profit target."
+            : "Choose a filled buy order above to save its take-profit target."}</p>}
     </section>;
 }

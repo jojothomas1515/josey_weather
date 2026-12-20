@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { trackPaperTrade } from "@/actions/paper.actions";
 import {
     trackPolymarketTrade,
     type TrackPolymarketTradeActionState,
@@ -10,8 +11,9 @@ import styles from "@/app/dashboard/trades/Trades.module.css";
 
 const initialState: TrackPolymarketTradeActionState = { status: "idle", message: "" };
 
-export default function TrackPolymarketTradeButton({ orderId, alreadyTracked }: {
+export default function TrackPolymarketTradeButton({ orderId, alreadyTracked, mode = "live" }: {
     orderId: string;
+    mode?: "live" | "paper";
     alreadyTracked: boolean;
 }) {
     const router = useRouter();
@@ -19,7 +21,7 @@ export default function TrackPolymarketTradeButton({ orderId, alreadyTracked }: 
     const [exitProfitMode, setExitProfitMode] = useState<"percentage" | "price_per_share">("percentage");
     const [state, action, pending] = useActionState(
         async (previousState: TrackPolymarketTradeActionState, formData: FormData) => {
-            const result = await trackPolymarketTrade(previousState, formData);
+            const result = await (mode === "paper" ? trackPaperTrade : trackPolymarketTrade)(previousState, formData);
             if (result.status === "success") {
                 setIsOpen(false);
                 router.refresh();
@@ -49,10 +51,10 @@ export default function TrackPolymarketTradeButton({ orderId, alreadyTracked }: 
         }}>
         <section className={styles.trackModal} role="dialog" aria-modal="true" aria-labelledby={`track-title-${orderId}`}>
             <div className={styles.modalHeading}>
-                <div><p className={styles.modalEyebrow}>Automated take profit</p><h2 id={`track-title-${orderId}`}>Track this filled order</h2></div>
+                <div><p className={styles.modalEyebrow}>{mode === "paper" ? "Paper take profit" : "Automated take profit"}</p><h2 id={`track-title-${orderId}`}>Track this filled order</h2></div>
                 <button className={styles.modalClose} type="button" onClick={() => setIsOpen(false)} disabled={pending} aria-label="Close dialog">×</button>
             </div>
-            <p className={styles.modalDescription}>Choose when the bot should sell these shares. The take-profit bot must be running for this to happen; start it under Bots on this page.</p>
+            <p className={styles.modalDescription}>Choose when the bot should sell these shares. The take-profit bot must be running {mode === "paper" ? "in Paper mode" : "in Live mode"} for this to happen; start it under Bots on this page.{mode === "paper" && " The target is the price before fees, as it is live."}</p>
             <form action={action} className={styles.trackForm}>
             <input type="hidden" name="orderId" value={orderId} />
             <label>Take-profit target
