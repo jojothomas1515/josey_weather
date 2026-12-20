@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { getActivePolymarketOrdersForUser, getRecentFilledBuyOrdersForUser } from "@/lib/polymarket-account";
+import { listBotsForUser } from "@/bot/control";
+import { getActivePolymarketOrdersForUser, getPolymarketAccountStatus, getRecentFilledBuyOrdersForUser } from "@/lib/polymarket-account";
 import { getCurrentSession } from "@/lib/get-current-session";
 import { getTrackedTradesForUser } from "@/lib/tracked-trades";
 import publicClient from "@/services/polymarket";
+import BotsSection from "@/components/dashboard/trades/BotsSection";
 import CancelOrderButton from "@/components/dashboard/trades/CancelOrderButton";
 import TrackPolymarketTradeButton from "@/components/dashboard/trades/TrackPolymarketTradeButton";
 import TrackedTradesSection from "@/components/dashboard/trades/TrackedTradesSection";
@@ -63,10 +65,12 @@ export default async function TradesPage() {
     const session = await getCurrentSession();
     if (!session) redirect("/login");
 
-    const [result, trackedTrades, filledBuyOrders] = await Promise.all([
+    const [result, trackedTrades, filledBuyOrders, bots, accountStatus] = await Promise.all([
         getActivePolymarketOrdersForUser(session.user.id),
         getTrackedTradesForUser(session.user.id),
         getRecentFilledBuyOrdersForUser(session.user.id),
+        listBotsForUser(session.user.id),
+        getPolymarketAccountStatus(session.user.id),
     ]);
     const orders = result.status === "ready" ? result.orders : [];
     const openOrderIds = new Set(orders.map((order) => order.id));
@@ -115,6 +119,8 @@ export default async function TradesPage() {
             <div><span>Shares remaining</span><strong>{formatNumber(remainingShares)}</strong></div>
             <div><span>Open order value</span><strong>${openValue.toFixed(2)}</strong></div>
         </section>
+
+        <BotsSection bots={bots} canStart={accountStatus.hasApiCredentials && accountStatus.hasSignerKey} />
 
         <section className={styles.trades} aria-labelledby="ongoing-heading">
             <div className={styles.listHeading}>

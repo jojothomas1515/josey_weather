@@ -3,7 +3,7 @@ import "server-only";
 import { and, eq, isNull, or, sql } from "drizzle-orm";
 import db from "@/lib/drizzle";
 import { botRuntime } from "@/db/schema/bot-runtime";
-import { isBotType, type BotType } from "@/bot/registry";
+import { botRegistry, isBotType, type BotType } from "@/bot/registry";
 
 const BOT_LEASE_SECONDS = 60;
 
@@ -13,24 +13,38 @@ export type BotRuntimeStatus = {
     lastError: string | null;
 };
 
-export async function getBotRuntimeStatus(userId: string, botType: string): Promise<BotRuntimeStatus> {
-    if (!userId.trim()) throw new Error("A user ID is required.");
-    if (!isBotType(botType)) throw new Error(`Unknown bot type: ${botType}`);
+export type UserBot = {
+    botType: string;
+    name: string;
+    description: string;
+    status: BotRuntimeStatus;
+};
 
-    const [row] = await db.select({
+/** Lists every registered bot with this user's status. A bot never requested before counts as stopped. */
+export async function listBotsForUser(userId: string): Promise<UserBot[]> {
+    if (!userId.trim()) throw new Error("A user ID is required.");
+
+    const rows = await db.select({
+        botType: botRuntime.botType,
         desiredState: botRuntime.desiredState,
         workerActive: sql<boolean>`coalesce(${botRuntime.leaseExpiresAt} > now(), false)`,
         lastError: botRuntime.lastError,
-    }).from(botRuntime).where(and(
-        eq(botRuntime.userId, userId),
-        eq(botRuntime.botType, botType),
-    )).limit(1);
+    }).from(botRuntime).where(eq(botRuntime.userId, userId));
+    const rowsByType = new Map(rows.map((row) => [row.botType, row]));
 
-    return {
-        desiredState: row?.desiredState ?? "stopped",
-        workerActive: Boolean(row?.workerActive),
-        lastError: row?.lastError ?? null,
-    };
+    return Object.entries(botRegistry).map(([botType, { name, description }]) => {
+        const row = rowsByType.get(botType);
+        return {
+            botType,
+            name,
+            description,
+            status: {
+                desiredState: row?.desiredState ?? "stopped",
+                workerActive: Boolean(row?.workerActive),
+                lastError: row?.lastError ?? null,
+            },
+        };
+    });
 }
 
 export async function requestBotStart(userId: string, botType: string): Promise<void> {

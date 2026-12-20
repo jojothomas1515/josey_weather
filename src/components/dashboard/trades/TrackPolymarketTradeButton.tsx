@@ -52,7 +52,7 @@ export default function TrackPolymarketTradeButton({ orderId, alreadyTracked }: 
                 <div><p className={styles.modalEyebrow}>Automated take profit</p><h2 id={`track-title-${orderId}`}>Track this filled order</h2></div>
                 <button className={styles.modalClose} type="button" onClick={() => setIsOpen(false)} disabled={pending} aria-label="Close dialog">×</button>
             </div>
-            <p className={styles.modalDescription}>Choose when the bot should sell these shares. The order is saved to your account and can be managed from Settings.</p>
+            <p className={styles.modalDescription}>Choose when the bot should sell these shares. The take-profit bot must be running for this to happen; start it under Bots on this page.</p>
             <form action={action} className={styles.trackForm}>
             <input type="hidden" name="orderId" value={orderId} />
             <label>Take-profit target

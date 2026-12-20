@@ -1,11 +1,11 @@
 'use client';
 
 import { useActionState, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { changePassword, updateProfile, type AccountActionState } from "@/actions/account.actions";
 import { savePolymarketCredentials, type PolymarketCredentialsActionState } from "@/actions/polymarket.actions";
 import { saveExplorePreference, type ExplorePreferenceActionState } from "@/actions/settings.actions";
-import TrackedTradesBotControls from "@/components/dashboard/settings/TrackedTradesBotControls";
 import styles from "./Settings.module.css";
 
 const initialCredentialsState: PolymarketCredentialsActionState = {
@@ -20,11 +20,10 @@ function keepFormLocal(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
 }
 
-export default function SettingsForms({ initialExplore, initialUser, credentialStatus, initialBotStatus }: {
+export default function SettingsForms({ initialExplore, initialUser, credentialStatus }: {
     initialExplore: string;
     initialUser: { name: string; email: string };
     credentialStatus: { hasApiCredentials: boolean; hasSignerKey: boolean };
-    initialBotStatus: { desiredState: "running" | "stopped"; workerActive: boolean; lastError: string | null };
 }) {
     const router = useRouter();
     const [activeTab, setActiveTab] = useState<"polymarket" | "account">("polymarket");
@@ -136,15 +135,11 @@ export default function SettingsForms({ initialExplore, initialUser, credentialS
             </form>
         </section>
 
-        <section className={styles.section} aria-labelledby="tracked-bot-heading">
+        <section className={styles.section} aria-labelledby="bots-heading">
             <div className={styles.sectionHeading}>
                 <span className={styles.step}>03</span>
-                <div><h2 id="tracked-bot-heading">Tracked-trades bot</h2><p>Automatically sell tracked trades when their take-profit target is reached.</p></div>
+                <div><h2 id="bots-heading">Bots</h2><p>Start and stop bots from the Trades page. <Link className={styles.inlineLink} href="/dashboard/trades#bots">Manage bots</Link></p></div>
             </div>
-            <TrackedTradesBotControls
-                status={initialBotStatus}
-                canStart={credentialStatus.hasApiCredentials && credentialStatus.hasSignerKey}
-            />
         </section>
         </div>}
 
