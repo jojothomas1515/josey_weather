@@ -1,3 +1,4 @@
+import MarketTitle from "@/components/dashboard/trades/MarketTitle";
 import styles from "@/app/dashboard/trades/Trades.module.css";
 
 type TrackedTradeDisplay = {
@@ -16,6 +17,7 @@ type TrackedTradeDisplay = {
     closedAt: string | null;
     marketTitle: string;
     eventTitle: string;
+    eventSlug: string | null;
 };
 
 function price(value: number | string) {
@@ -56,7 +58,7 @@ export default function TrackedTradesSection({ trades, mode = "live" }: {
                     <div className={styles.tradeTop}>
                         <div className={styles.tradeTitle}>
                             <span className={`${styles.outcome} ${styles.yes}`}>Tracked</span>
-                            <div><h3>{trade.marketTitle}</h3><p>{trade.eventTitle} · {trade.conditionId.slice(0, 14)}…</p></div>
+                            <div><MarketTitle title={trade.marketTitle} eventSlug={trade.eventSlug} /><p>{trade.eventTitle} · {trade.conditionId.slice(0, 14)}…</p></div>
                         </div>
                         <span className={styles.status}><span />{trade.status}</span>
                     </div>

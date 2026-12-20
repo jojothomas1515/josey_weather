@@ -59,7 +59,8 @@ export async function placePaperOrder(_previousState: PaperActionState, formData
             return failure(`This order costs ${formatUsd(result.cost)} with fees, and your paper balance is ${formatUsd(result.cash)}.`);
         }
 
-        revalidatePath("/dashboard/trades");
+        // The layout too: its header shows the paper balance.
+        revalidatePath("/dashboard", "layout");
         const { order } = result;
         const total = fromMicro((toMicro(order.value) ?? BigInt(0)) + (toMicro(order.fee) ?? BigInt(0)));
         return {
@@ -115,7 +116,8 @@ export async function resetPaperAccount(_previousState: PaperActionState, formDa
 
     try {
         await resetAccount(db, userId, parsed.data.startingBalance);
-        revalidatePath("/dashboard/trades");
+        // The layout too: its header shows the paper balance.
+        revalidatePath("/dashboard", "layout");
         return { status: "success", message: `Paper account reset to ${formatUsd(parsed.data.startingBalance)}.` };
     } catch {
         return failure("Could not reset your paper account. Try again.");

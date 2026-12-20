@@ -7,6 +7,7 @@ import { placePaperOrder, type PaperActionState } from "@/actions/paper.actions"
 import { placePolymarketOrder, type PolymarketOrderActionState } from "@/actions/polymarket.actions";
 import { quoteLimitOrder, suggestLimitPriceCents } from "@/lib/limit-order";
 import type { FeeTerms } from "@/lib/paper-fill";
+import { setTradingMode, useTradingMode } from "@/lib/trading-mode";
 import publicClient from "@/services/polymarket";
 import type { LimitOrderExpiry } from "@/validators/polymarket.validator";
 import PaperOrderForm from "./PaperOrderForm";
@@ -190,7 +191,6 @@ function TradeModal({
     onClose: () => void;
 }) {
     const router = useRouter();
-    const [account, setAccount] = useState<"live" | "paper">(needsSetup ? "paper" : "live");
     const [orderType, setOrderType] = useState<"market" | "limit">("market");
     const [limitPrice, setLimitPrice] = useState("");
     const [expiry, setExpiry] = useState<LimitOrderExpiry>("gtc");
@@ -214,7 +214,7 @@ function TradeModal({
         },
         initialPaperState,
     );
-    const isPaper = account === "paper";
+    const isPaper = useTradingMode() !== "live";
     const busy = pending || paperPending;
     const price = outcome.price?.trim() ? Number(outcome.price) : Number.NaN;
     const amountValue = Number(amount);
@@ -262,9 +262,9 @@ function TradeModal({
                 </div>
                 <button type="button" className={modalStyles.close} onClick={onClose} aria-label="Close order dialog" disabled={busy}>×</button>
             </header>
-            <div className={`${modalStyles.amountModes} ${modalStyles.accountModes}`} role="group" aria-label="Account">
-                <button type="button" disabled={busy} aria-pressed={!isPaper} className={isPaper ? "" : modalStyles.activeMode} onClick={() => setAccount("live")}>Live</button>
-                <button type="button" disabled={busy} aria-pressed={isPaper} className={isPaper ? modalStyles.activeMode : ""} onClick={() => setAccount("paper")}>Paper</button>
+            <div className={`${modalStyles.amountModes} ${modalStyles.accountModes}`} role="group" aria-label="Trading mode">
+                <button type="button" disabled={busy} aria-pressed={!isPaper} className={isPaper ? "" : modalStyles.activeMode} onClick={() => setTradingMode("live")}>Live</button>
+                <button type="button" disabled={busy} aria-pressed={isPaper} className={isPaper ? modalStyles.activeMode : ""} onClick={() => setTradingMode("paper")}>Paper</button>
             </div>
             <div className={modalStyles.quote}>
                 <span>Current price</span>

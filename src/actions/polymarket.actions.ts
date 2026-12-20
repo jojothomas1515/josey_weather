@@ -2,6 +2,7 @@
 
 import { UserInputError } from "@polymarket/client";
 import { eq } from "drizzle-orm";
+import { accountUpdates } from "@/lib/account-updates";
 import db from "@/lib/drizzle";
 import { getCurrentSession } from "@/lib/get-current-session";
 import { polymarketCredentials } from "@/db/schema/polymarket";
@@ -101,6 +102,7 @@ export async function savePolymarketCredentials(
 
             if (!inserted.length) return confirmationRequired();
         }
+        accountUpdates.restartStream(userId);
 
         revalidatePath("/dashboard", "layout");
         return {

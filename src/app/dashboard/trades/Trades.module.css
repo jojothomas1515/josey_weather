@@ -12,6 +12,8 @@
 .stats span { color: var(--dull); font-size: .8rem; }
 .stats strong { font-size: clamp(1.2rem, 3vw, 1.65rem); letter-spacing: -.03em; }
 .trades { margin-top: 1rem; }
+.positionsSection { margin-bottom: 2.5rem; }
+.positionsSection .orderDetails strong { font-variant-numeric: tabular-nums; }
 .botsSection { margin-bottom: 2.5rem; scroll-margin-top: 5.5rem; }
 .botGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); gap: .9rem; }
 .trackedSection { margin-top: 2.5rem; }
@@ -28,6 +30,7 @@
 .tradeTitle { display: flex; align-items: flex-start; gap: .8rem; min-width: 0; }
 .tradeTitle h3 { font-size: 1rem; line-height: 1.4; }
 .tradeTitle h3 a { color: var(--foreground); text-decoration: none; }
+.tradeTitle h3 a:focus-visible { outline: 2px solid var(--foreground); outline-offset: 3px; }
 .tradeTitle h3 a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .tradeTitle p { margin-top: .2rem; color: var(--dull); font-size: .85rem; }
 .outcome { flex: 0 0 auto; padding: .35rem .65rem; border-radius: 999px; font-size: .72rem; font-weight: 700; }
@@ -73,9 +76,9 @@
 @media (max-width: 760px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .orderDetails { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 520px) { .page { padding: 2rem 1rem; } .heading { align-items: flex-start; flex-direction: column; } .tradeTop { flex-direction: column; } .tradeFooter { flex-direction: column; } }
 .viewTabs { display: inline-flex; gap: .3rem; padding: .25rem; border: var(--border); border-radius: .7rem; background: var(--surface); }
-.viewTabs a { padding: .5rem 1rem; border-radius: .5rem; color: var(--dull); font-size: .85rem; font-weight: 650; text-decoration: none; }
-.viewTabs a[aria-current="page"] { background: var(--background); color: var(--foreground); box-shadow: 0 2px 8px rgba(from var(--foreground) r g b / .08); }
-.viewTabs a:focus-visible { outline: 2px solid var(--foreground); outline-offset: 2px; }
+.viewTabs button { padding: .5rem 1rem; border: 0; border-radius: .5rem; background: transparent; color: var(--dull); font: inherit; font-size: .85rem; font-weight: 650; cursor: pointer; }
+.viewTabs button[aria-pressed="true"] { background: var(--background); color: var(--foreground); box-shadow: 0 2px 8px rgba(from var(--foreground) r g b / .08); }
+.viewTabs button:focus-visible { outline: 2px solid var(--foreground); outline-offset: 2px; }
 .paperLimits { margin: 2rem 0 1rem; color: var(--dull); font-size: .82rem; line-height: 1.55; }
 .resetPaper p { width: 100%; font-size: .85rem; line-height: 1.45; }
 .empty a { color: var(--foreground); font-weight: 600; text-underline-offset: 3px; }

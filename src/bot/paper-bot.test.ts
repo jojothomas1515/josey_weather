@@ -11,7 +11,6 @@ import {
     renewBotLease,
     requestBotStart,
     requestBotStop,
-    setBotMode,
 } from "@/bot/control";
 import { startTrackedTradeBot, type TrackedTradeBotHandle } from "@/bot/tracked-trade-bot";
 import { runBotWorker } from "@/bot/worker";
@@ -100,31 +99,33 @@ test("a live start without credentials is refused", async () => {
     await assert.rejects(startTrackedTradeBot("ann", "live"), /has not connected Polymarket credentials/);
 });
 
-test("new bots start in paper and the mode changes only when fully stopped", async () => {
+test("a start saves its mode, and a bot still active in the other mode refuses it", async () => {
     const status = async () => (await listBotsForUser("ann"))[0].status;
     assert.equal((await status()).mode, "paper");
     assert.equal(await requestBotStart("ann", BOT, "paper"), true);
-    assert.equal(await setBotMode("ann", BOT, "live"), false, "requested to run");
+    assert.equal(await requestBotStart("ann", BOT, "live"), false, "requested to run");
 
     assert.equal(await claimBotLease("ann", BOT, "worker"), "paper");
     await requestBotStop("ann", BOT);
-    assert.equal(await setBotMode("ann", BOT, "live"), false, "still leased");
+    assert.equal(await requestBotStart("ann", BOT, "live"), false, "still leased");
+    assert.deepEqual([(await status()).mode, (await status()).desiredState], ["paper", "stopped"]);
+    assert.equal(await requestBotStart("ann", BOT, "paper"), true, "same mode can resume");
+    await requestBotStop("ann", BOT);
 
     await releaseBotLease("ann", BOT, "worker");
-    assert.equal(await setBotMode("ann", BOT, "live"), true);
+    assert.equal(await requestBotStart("ann", BOT, "live"), true);
+    assert.equal(await claimBotLease("ann", BOT, "worker"), "live");
+    assert.equal(await requestBotStart("ann", BOT, "paper"), false, "running live");
     assert.equal((await status()).mode, "live");
 });
 
-test("an out-of-date page cannot start the wrong mode", async () => {
-    assert.equal(await requestBotStart("ann", BOT, "live"), false);
-    assert.equal(await setBotMode("ann", BOT, "live"), true);
-    assert.equal(await requestBotStart("ann", BOT, "paper"), false);
-    assert.equal((await listBotsForUser("ann"))[0].status.desiredState, "stopped");
-    assert.equal(await requestBotStart("ann", BOT, "live"), true);
+test("two starts in different modes cannot both win", async () => {
+    const results = await Promise.all([requestBotStart("ann", BOT, "paper"), requestBotStart("ann", BOT, "live")]);
+    assert.deepEqual(results.toSorted(), [false, true]);
+    assert.equal((await listBotsForUser("ann"))[0].status.mode, results[0] ? "paper" : "live");
 });
 
 test("the claim returns the saved mode, and a lease in another mode cannot be renewed", async () => {
-    await setBotMode("ann", BOT, "live");
     await requestBotStart("ann", BOT, "live");
     assert.equal(await claimBotLease("ann", BOT, "worker"), "live");
     assert.equal(await claimBotLease("ann", BOT, "other-worker"), null);

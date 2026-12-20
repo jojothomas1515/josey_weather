@@ -1,11 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requestBotStart, requestBotStop, setBotMode as saveBotMode } from "@/bot/control";
+import { requestBotStart, requestBotStop } from "@/bot/control";
 import { isBotType, supportsMode } from "@/bot/registry";
 import { getCurrentSession } from "@/lib/get-current-session";
 import { getPolymarketClientForUser } from "@/lib/polymarket-account";
-import { SetBotDesiredStateSchema, SetBotModeSchema } from "@/validators/bot.validator";
+import { SetBotDesiredStateSchema } from "@/validators/bot.validator";
 
 export type BotActionState = {
     status: "idle" | "success" | "error" | "setup-required";
@@ -31,6 +31,7 @@ export async function setBotDesiredState(
 
     try {
         if (desiredState === "running") {
+            if (!supportsMode(botType, mode)) return { status: "error", message: "This bot is not available in that mode." };
             if (mode === "live") {
                 const account = await getPolymarketClientForUser(userId);
                 if (account.status !== "ready") {
@@ -40,7 +41,7 @@ export async function setBotDesiredState(
             const started = await requestBotStart(userId, botType, mode);
             revalidatePath("/dashboard/trades");
             if (!started) {
-                return { status: "error", message: "This bot's mode was changed somewhere else, so it was not started. Check the mode and try again." };
+                return { status: "error", message: "This bot is still active in the other mode. Stop it and wait for it to shut down, then try again." };
             }
             return { status: "success", message: "Bot start requested. It will start when the worker picks up the request." };
         }
@@ -50,31 +51,5 @@ export async function setBotDesiredState(
         return { status: "success", message: "Bot stop requested. The worker will stop it on its next check." };
     } catch {
         return { status: "error", message: "Could not update the bot request. Try again." };
-    }
-}
-
-export async function setBotMode(
-    _previousState: BotActionState,
-    formData: FormData,
-): Promise<BotActionState> {
-    const session = await getCurrentSession();
-    const userId = session?.user.id;
-    if (!userId) return { status: "error", message: "Sign in again to manage the bot." };
-
-    const parsed = SetBotModeSchema.safeParse({ botType: formData.get("botType"), mode: formData.get("mode") });
-    if (!parsed.success) return { status: "error", message: "Choose Paper or Live." };
-    const { botType, mode } = parsed.data;
-    if (!isBotType(botType) || !supportsMode(botType, mode)) {
-        return { status: "error", message: "This bot is not available in that mode." };
-    }
-
-    try {
-        const changed = await saveBotMode(userId, botType, mode);
-        revalidatePath("/dashboard/trades");
-        return changed
-            ? { status: "success", message: mode === "live" ? "This bot will trade live when you start it." : "This bot will trade on paper when you start it." }
-            : { status: "error", message: "Stop the bot and wait for it to shut down before changing its mode." };
-    } catch {
-        return { status: "error", message: "Could not change the bot's mode. Try again." };
     }
 }

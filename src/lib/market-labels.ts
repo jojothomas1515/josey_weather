@@ -2,7 +2,7 @@ import "server-only";
 
 import publicClient from "@/services/polymarket";
 
-export type MarketLabel = { title: string; eventTitle: string | null; slug: string | null };
+export type MarketLabel = { title: string; eventTitle: string | null; eventSlug: string | null };
 
 /** Looks up market titles. Markets that cannot be loaded are left out. */
 export async function getMarketLabels(conditionIds: string[]): Promise<Map<string, MarketLabel>> {
@@ -15,7 +15,7 @@ export async function getMarketLabels(conditionIds: string[]): Promise<Map<strin
 
     const pages = await Promise.all(batches.map(async (ids) => {
         try {
-            return await publicClient.client.listMarkets({ conditionIds: ids, pageSize: ids.length }).firstPage();
+            return await publicClient.client.listMarkets({ conditionIds: ids, closed: "any", pageSize: ids.length }).firstPage();
         } catch {
             return null;
         }
@@ -27,7 +27,7 @@ export async function getMarketLabels(conditionIds: string[]): Promise<Map<strin
             labels.set(market.conditionId, {
                 title: market.groupItemTitle || market.question || "Polymarket market",
                 eventTitle: market.events[0]?.title ?? null,
-                slug: market.slug ?? null,
+                eventSlug: market.events[0]?.slug ?? null,
             });
         }
     }

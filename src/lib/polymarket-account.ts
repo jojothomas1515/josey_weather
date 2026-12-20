@@ -12,6 +12,7 @@ import {
     toPolymarketApiCredentials,
     type PolymarketFilledBuyOrder,
     type PolymarketOpenOrder,
+    type PolymarketPosition,
 } from "@/services/polymarket-secure";
 
 export type PolymarketAccountStatus = {
@@ -69,6 +70,13 @@ export async function getPolymarketBalanceForUser(userId: string) {
     }
 }
 
+/** Returns null when the account is not set up. */
+export async function subscribeToAccountForUser(userId: string) {
+    const account = await getPolymarketAccount(userId);
+    if (!account || account.needsSigner) return null;
+    return new PolyMarketSecure({ credentials: account.credentials }).subscribeToAccount(account.privateKey);
+}
+
 export async function getPolymarketClientForUser(userId: string) {
     const account = await getPolymarketAccount(userId);
     if (!account) return { status: "not-configured" as const };
@@ -96,6 +104,19 @@ export async function getActivePolymarketOrdersForUser(userId: string): Promise<
         return { status: "ready", ...result };
     } catch {
         return { status: "unavailable", orders: [] };
+    }
+}
+
+/** Returns null when Polymarket could not be read, and no positions when the account is not set up. */
+export async function getOpenPositionsForUser(userId: string): Promise<PolymarketPosition[] | null> {
+    const account = await getPolymarketAccount(userId);
+    if (!account || account.needsSigner) return [];
+
+    try {
+        const secureClient = new PolyMarketSecure({ credentials: account.credentials });
+        return await secureClient.listOpenPositions(account.privateKey);
+    } catch {
+        return null;
     }
 }
 

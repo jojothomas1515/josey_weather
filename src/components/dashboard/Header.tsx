@@ -4,14 +4,20 @@ import {ProfileIcon} from "@/icons/ProfileIcon";
 import Link from "next/link";
 import {useActionState} from "react";
 import {logout} from "@/actions/auth.actions";
+import {useTradingMode} from "@/lib/trading-mode";
 
+function formatUsd(value: string) {
+    return "$" + Number(value).toLocaleString("en", {minimumFractionDigits: 2, maximumFractionDigits: 2});
+}
 
-export function Header({name, email, polymarketBalance, balanceStatus}: {
+export function Header({name, email, polymarketBalance, balanceStatus, paperBalance}: {
     name: string;
     email: string;
     polymarketBalance: string | null;
     balanceStatus: "ready" | "not-configured" | "signer-required" | "unavailable";
+    paperBalance: string | null;
 }) {
+    const tradingMode = useTradingMode();
     const [logoutState, logoutAction, logoutPending] = useActionState(logout, {error: null});
 
     return <header className={styles.header}>
@@ -19,12 +25,13 @@ export function Header({name, email, polymarketBalance, balanceStatus}: {
             <Link href="/dashboard" aria-label="Joey dashboard home"><h1>JOEY</h1></Link>
         </div>
         <nav className={styles.nav}>
-            <Link href="/dashboard/trades">Trades</Link>
+            <Link href={tradingMode ? `/dashboard/trades?view=${tradingMode}` : "/dashboard/trades"}>Trades</Link>
         </nav>
         <div className={styles.balance}>
-            <span>Polymarket balance</span>
-            {polymarketBalance !== null
-                ? <strong>${Number(polymarketBalance).toFixed(2)}</strong>
+            <span>{tradingMode === "paper" ? "Paper balance" : tradingMode === "live" ? "Polymarket balance" : "Balance"}</span>
+            {tradingMode === null ? <strong>—</strong>
+                : tradingMode === "paper" ? <strong>{paperBalance === null ? "Unavailable" : formatUsd(paperBalance)}</strong>
+                : polymarketBalance !== null ? <strong>{formatUsd(polymarketBalance)}</strong>
                 : <Link href="/dashboard/settings">{balanceStatus === "unavailable" ? "Unavailable · Settings" : "Set up in Settings"}</Link>}
         </div>
         <div className={styles.profile} data-open={"true"}>

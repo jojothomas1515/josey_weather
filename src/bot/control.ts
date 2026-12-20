@@ -51,44 +51,30 @@ export async function listBotsForUser(userId: string): Promise<UserBot[]> {
     });
 }
 
-/** Creates the stopped, paper-mode row a bot has before anyone changes it. */
-async function ensureBotRow(userId: string, botType: string, mode: BotMode): Promise<void> {
+/**
+ * Requests a start in this mode, saving the mode and the request together.
+ * Returns false if the bot is still requested or leased in the other mode.
+ */
+export async function requestBotStart(userId: string, botType: string, mode: BotMode): Promise<boolean> {
     if (!userId.trim()) throw new Error("A user ID is required.");
     if (!isBotType(botType)) throw new Error(`Unknown bot type: ${botType}`);
     if (!supportsMode(botType, mode)) throw new Error("This bot does not support that mode.");
 
-    await db.insert(botRuntime)
-        .values({ userId, botType })
-        .onConflictDoNothing({ target: [botRuntime.userId, botRuntime.botType] });
-}
-
-/** Requests a start in the mode the caller saw. Returns false if the saved mode is now different. */
-export async function requestBotStart(userId: string, botType: string, expectedMode: BotMode): Promise<boolean> {
-    await ensureBotRow(userId, botType, expectedMode);
-    const started = await db.update(botRuntime)
-        .set({ desiredState: "running", lastError: null })
-        .where(and(
-            eq(botRuntime.userId, userId),
-            eq(botRuntime.botType, botType),
-            eq(botRuntime.mode, expectedMode),
-        ))
+    const started = await db.insert(botRuntime)
+        .values({ userId, botType, mode, desiredState: "running" })
+        .onConflictDoUpdate({
+            target: [botRuntime.userId, botRuntime.botType],
+            set: { mode, desiredState: "running", lastError: null },
+            setWhere: or(
+                eq(botRuntime.mode, mode),
+                and(
+                    eq(botRuntime.desiredState, "stopped"),
+                    or(isNull(botRuntime.leaseOwner), sql`${botRuntime.leaseExpiresAt} <= now()`),
+                ),
+            ),
+        })
         .returning({ userId: botRuntime.userId });
     return started.length > 0;
-}
-
-/** Switches a bot's mode. Returns false while it is requested to run or a worker still holds its lease. */
-export async function setBotMode(userId: string, botType: string, mode: BotMode): Promise<boolean> {
-    await ensureBotRow(userId, botType, mode);
-    const changed = await db.update(botRuntime)
-        .set({ mode, lastError: null })
-        .where(and(
-            eq(botRuntime.userId, userId),
-            eq(botRuntime.botType, botType),
-            eq(botRuntime.desiredState, "stopped"),
-            or(isNull(botRuntime.leaseOwner), sql`${botRuntime.leaseExpiresAt} <= now()`),
-        ))
-        .returning({ userId: botRuntime.userId });
-    return changed.length > 0;
 }
 
 export async function requestBotStop(userId: string, botType: string): Promise<void> {

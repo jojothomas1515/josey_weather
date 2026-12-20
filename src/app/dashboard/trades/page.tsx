@@ -1,9 +1,9 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentSession } from "@/lib/get-current-session";
 import BotsSection from "@/components/dashboard/trades/BotsSection";
 import LiveTradesView from "@/components/dashboard/trades/LiveTradesView";
 import PaperTradesView from "@/components/dashboard/trades/PaperTradesView";
+import TradingModeSwitch from "@/components/dashboard/trades/TradingModeSwitch";
 import styles from "./Trades.module.css";
 
 export default async function TradesPage({ searchParams }: {
@@ -13,23 +13,22 @@ export default async function TradesPage({ searchParams }: {
     if (!session) redirect("/login");
 
     const userId = session.user.id;
-    const isPaper = view === "paper";
-    const bots = <BotsSection userId={userId} />;
+    // The mode is saved in the browser. Without one in the address, TradingModeSwitch adds it and nothing else loads yet.
+    const mode = view === "paper" || view === "live" ? view : null;
+    const bots = mode && <BotsSection userId={userId} mode={mode} />;
 
     return <main className={styles.page}>
         <header className={styles.heading}>
             <div>
                 <p className={styles.eyebrow}>Portfolio</p>
                 <h1>Trades</h1>
-                <p>{isPaper
-                    ? "Practice trades with virtual money, live prices and Polymarket fees."
-                    : "Open orders and saved take-profit targets for your Polymarket account."}</p>
+                <p>{mode === "paper" ? "Practice trades with virtual money, live prices and Polymarket fees."
+                    : mode === "live" ? "Open orders and saved take-profit targets for your Polymarket account."
+                        : "Loading your trades…"}</p>
             </div>
-            <nav className={styles.viewTabs} aria-label="Account">
-                <Link href="/dashboard/trades" aria-current={isPaper ? undefined : "page"}>Live</Link>
-                <Link href="/dashboard/trades?view=paper" aria-current={isPaper ? "page" : undefined}>Paper</Link>
-            </nav>
+            <TradingModeSwitch view={mode} />
         </header>
-        {isPaper ? <PaperTradesView userId={userId} bots={bots} /> : <LiveTradesView userId={userId} bots={bots} />}
+        {mode === "paper" && <PaperTradesView userId={userId} bots={bots} />}
+        {mode === "live" && <LiveTradesView userId={userId} bots={bots} />}
     </main>;
 }

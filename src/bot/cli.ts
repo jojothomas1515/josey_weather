@@ -2,7 +2,7 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { closeDatabase } from "@/lib/drizzle";
 import { isBotType } from "@/bot/registry";
-import { requestBotStart, requestBotStop, setBotMode } from "@/bot/control";
+import { requestBotStart, requestBotStop } from "@/bot/control";
 import { runBotWorker } from "@/bot/worker";
 
 function printUsage(): never {
@@ -36,10 +36,7 @@ async function main() {
     }
 
     if (mode !== "paper" && mode !== "live") printUsage();
-    // A bot already in this mode can start as it is. Otherwise it must be fully stopped to switch.
-    const started = await requestBotStart(userId, botType, mode)
-        || (await setBotMode(userId, botType, mode) && await requestBotStart(userId, botType, mode));
-    if (!started) {
+    if (!await requestBotStart(userId, botType, mode)) {
         console.error("Stop this bot and wait for the worker to release it before changing its mode.");
         process.exitCode = 1;
         return;

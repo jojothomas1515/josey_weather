@@ -302,6 +302,13 @@ export async function resetPaperAccount(database: PaperDatabase, userId: string,
     });
 }
 
+/** Reads the cash balance without creating an account. */
+export async function getPaperCash(database: PaperDatabase, userId: string): Promise<string> {
+    const [account] = await database.select({ cash: paperAccounts.cashBalance })
+        .from(paperAccounts).where(eq(paperAccounts.userId, userId));
+    return account?.cash ?? DEFAULT_PAPER_BALANCE;
+}
+
 export async function getPaperOverview(database: PaperDatabase, userId: string) {
     const [accounts, positions, orders, trackedTrades, totals] = await Promise.all([
         database.select().from(paperAccounts).where(eq(paperAccounts.userId, userId)),

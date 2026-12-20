@@ -1,9 +1,12 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { getMarketLabels } from "@/lib/market-labels";
-import { getActivePolymarketOrdersForUser, getRecentFilledBuyOrdersForUser } from "@/lib/polymarket-account";
+import { getActivePolymarketOrdersForUser, getOpenPositionsForUser, getRecentFilledBuyOrdersForUser } from "@/lib/polymarket-account";
 import { getTrackedTradesForUser } from "@/lib/tracked-trades";
 import CancelOrderButton from "@/components/dashboard/trades/CancelOrderButton";
+import { LivePricesProvider } from "@/components/dashboard/trades/LivePrices";
+import MarketTitle from "@/components/dashboard/trades/MarketTitle";
+import OpenPositions, { type OpenPosition } from "@/components/dashboard/trades/OpenPositions";
 import TrackPolymarketTradeButton from "@/components/dashboard/trades/TrackPolymarketTradeButton";
 import TrackedTradesSection from "@/components/dashboard/trades/TrackedTradesSection";
 import styles from "@/app/dashboard/trades/Trades.module.css";
@@ -29,10 +32,11 @@ function formatDate(value: string) {
 }
 
 export default async function LiveTradesView({ userId, bots }: { userId: string; bots: ReactNode }) {
-    const [result, trackedTrades, filledBuyOrders] = await Promise.all([
+    const [result, trackedTrades, filledBuyOrders, positions] = await Promise.all([
         getActivePolymarketOrdersForUser(userId),
         getTrackedTradesForUser(userId),
         getRecentFilledBuyOrdersForUser(userId),
+        getOpenPositionsForUser(userId),
     ]);
     const orders = result.status === "ready" ? result.orders : [];
     const openOrderIds = new Set(orders.map((order) => order.id));
@@ -41,7 +45,23 @@ export default async function LiveTradesView({ userId, bots }: { userId: string;
         ...orders.map((order) => order.conditionId),
         ...trackedTrades.map((trade) => trade.conditionId),
         ...trackableFilledBuys.map((order) => order.conditionId),
+        ...(positions ?? []).map((position) => position.conditionId),
     ]);
+    const openPositions = (positions ?? []).map((position): OpenPosition => {
+        const market = marketLabels.get(position.conditionId);
+        const price = Number(position.price);
+        return {
+            assetId: position.assetId,
+            outcome: position.outcome ?? "—",
+            title: market?.title ?? position.title ?? `Market ${position.conditionId.slice(0, 10)}…`,
+            eventTitle: market?.eventTitle ?? `Condition ${position.conditionId.slice(0, 12)}…`,
+            eventSlug: market?.eventSlug ?? position.eventSlug,
+            shares: position.shares,
+            cost: position.cost,
+            price: Number.isFinite(price) ? price : null,
+            resolved: position.resolved,
+        };
+    });
     const trackedOrderIds = new Set(trackedTrades.map((trade) => trade.orderId));
     const trades = [...orders].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
     const filledShares = trades.reduce((sum, order) => sum + numeric(order.sizeMatched), 0);
@@ -75,6 +95,18 @@ export default async function LiveTradesView({ userId, bots }: { userId: string;
 
         {bots}
 
+        <LivePricesProvider assetIds={openPositions.filter((position) => !position.resolved).map((position) => position.assetId)}>
+            <OpenPositions
+                heading="Open positions"
+                positions={openPositions}
+                empty={positions === null
+                    ? "Polymarket could not return your positions. Refresh the page and try again."
+                    : result.status === "not-configured" || result.status === "signer-required"
+                        ? "Connect Polymarket to see your positions."
+                        : "There are no open positions on this Polymarket account."}
+            />
+        </LivePricesProvider>
+
         <section className={styles.trades} aria-labelledby="ongoing-heading">
             <div className={styles.listHeading}>
                 <h2 id="ongoing-heading">Active orders</h2>
@@ -97,9 +129,7 @@ export default async function LiveTradesView({ userId, bots }: { userId: string;
                             <div className={styles.tradeTitle}>
                                 <span className={`${styles.outcome} ${outcomeClass}`}>{order.outcome}</span>
                                 <div>
-                                    {market?.slug
-                                        ? <h3><Link href={`/dashboard/event/${market.slug}`}>{title}</Link></h3>
-                                        : <h3>{title}</h3>}
+                                    <MarketTitle title={title} eventSlug={market?.eventSlug ?? null} />
                                     <p>{market?.eventTitle ?? `Condition ${order.conditionId.slice(0, 12)}…`}</p>
                                 </div>
                             </div>
@@ -144,7 +174,7 @@ export default async function LiveTradesView({ userId, bots }: { userId: string;
                             <div className={styles.tradeTitle}>
                                 <span className={`${styles.outcome} ${styles.yes}`}>{order.outcome}</span>
                                 <div>
-                                    <h3>{market?.title ?? `Market ${order.conditionId.slice(0, 10)}…`}</h3>
+                                    <MarketTitle title={market?.title ?? `Market ${order.conditionId.slice(0, 10)}…`} eventSlug={market?.eventSlug ?? null} />
                                     <p>{market?.eventTitle ?? `Condition ${order.conditionId.slice(0, 12)}…`}</p>
                                 </div>
                             </div>
@@ -185,6 +215,7 @@ export default async function LiveTradesView({ userId, bots }: { userId: string;
                 createdAt: trade.createdAt.toISOString(),
                 closedAt: trade.closedAt?.toISOString() ?? null,
                 marketTitle: market?.title ?? `Market ${trade.conditionId.slice(0, 10)}…`,
+                eventSlug: market?.eventSlug ?? null,
                 eventTitle: market?.eventTitle ?? `Condition ${trade.conditionId.slice(0, 12)}…`,
             };
         })} />

@@ -2,19 +2,19 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import type { Market } from "@polymarket/client";
 import db from "@/lib/drizzle";
+import { formatUsd } from "@/lib/format-usd";
 import { getPaperOverview } from "@/lib/paper-account";
 import publicClient from "@/services/polymarket";
+import { LivePricesProvider } from "@/components/dashboard/trades/LivePrices";
+import MarketTitle from "@/components/dashboard/trades/MarketTitle";
+import OpenPositions, { type OpenPosition } from "@/components/dashboard/trades/OpenPositions";
+import PaperSummary from "@/components/dashboard/trades/PaperSummary";
 import ResetPaperAccount from "@/components/dashboard/trades/ResetPaperAccount";
 import TrackPolymarketTradeButton from "@/components/dashboard/trades/TrackPolymarketTradeButton";
 import TrackedTradesSection from "@/components/dashboard/trades/TrackedTradesSection";
 import styles from "@/app/dashboard/trades/Trades.module.css";
 
 const sideLabels = { buy: "Buy", sell: "Bot sell", settlement: "Settled" } as const;
-
-function usd(value: number, maximumFractionDigits = 2) {
-    const amount = Math.abs(value).toLocaleString("en", { minimumFractionDigits: 2, maximumFractionDigits });
-    return `${value < 0 && Number(amount.replaceAll(",", "")) !== 0 ? "−" : ""}$${amount}`;
-}
 
 const cents = (value: number) => `${(value * 100).toFixed(2)}¢`;
 const shares = (value: string) => Number(value).toLocaleString("en", { maximumFractionDigits: 2 });
@@ -42,66 +42,35 @@ export default async function PaperTradesView({ userId, bots }: { userId: string
         const market = marketsById.get(conditionId);
         return {
             title: market?.groupItemTitle || market?.question || `Market ${conditionId.slice(0, 10)}…`,
+            eventSlug: market?.events[0]?.slug ?? null,
             eventTitle: market?.events[0]?.title ?? `Condition ${conditionId.slice(0, 12)}…`,
         };
     };
 
-    const valued = positions.map((position) => {
-        const price = currentPrice(marketsById.get(position.conditionId), position.assetId);
-        return { ...position, price, value: price === null ? null : price * Number(position.shares) };
-    });
-    const positionValue = valued.some((position) => position.value === null)
-        ? null
-        : valued.reduce((sum, position) => sum + (position.value ?? 0), 0);
-    const profit = positionValue === null
-        ? null
-        : Number(overview.cash) + positionValue - Number(overview.startingBalance);
+    const openPositions = positions.map((position): OpenPosition => ({
+        assetId: position.assetId,
+        outcome: position.outcome,
+        ...label(position.conditionId),
+        shares: position.shares,
+        cost: position.cost,
+        price: currentPrice(marketsById.get(position.conditionId), position.assetId),
+    }));
     const trackedOrders = new Set(trackedTrades.map((trade) => trade.entryOrderId));
     const heldAssets = new Set(positions.map((position) => position.assetId));
 
-    return <>
-        <section className={styles.stats} aria-label="Paper account summary">
-            <div><span>Paper cash</span><strong>{usd(Number(overview.cash))}</strong></div>
-            <div><span>Position value</span><strong>{positionValue === null ? "—" : usd(positionValue)}</strong></div>
-            <div><span>Fees paid</span><strong>{usd(Number(overview.feesPaid), 5)}</strong></div>
-            <div><span>Profit after fees</span><strong>{profit === null ? "—" : usd(profit)}</strong></div>
-        </section>
-        {positionValue === null && <div className={styles.notice} role="status">
-            Some market prices are unavailable, so position value and profit cannot be shown right now.
-        </div>}
+    return <LivePricesProvider assetIds={openPositions.map((position) => position.assetId)}>
+        <PaperSummary cash={overview.cash} startingBalance={overview.startingBalance} feesPaid={overview.feesPaid} positions={openPositions} />
 
         {bots}
 
-        <section className={styles.trades} aria-labelledby="paper-positions-heading">
-            <div className={styles.listHeading}>
-                <h2 id="paper-positions-heading">Paper positions</h2>
-                <span>{positions.length} {positions.length === 1 ? "position" : "positions"}</span>
-            </div>
-            {valued.length ? <div className={styles.list}>
-                {valued.map((position) => {
-                    const { title, eventTitle } = label(position.conditionId);
-                    const cost = Number(position.cost);
-                    return <article className={styles.trade} key={position.assetId}>
-                        <div className={styles.tradeTop}>
-                            <div className={styles.tradeTitle}>
-                                <span className={outcomeClass(position.outcome)}>{position.outcome}</span>
-                                <div><h3>{title}</h3><p>{eventTitle}</p></div>
-                            </div>
-                        </div>
-                        <div className={styles.orderDetails}>
-                            <div><span>Shares</span><strong>{shares(position.shares)}</strong></div>
-                            <div><span>Cost with fees</span><strong>{usd(cost)}</strong></div>
-                            <div><span>Market price</span><strong>{position.price === null ? "—" : cents(position.price)}</strong></div>
-                            <div><span>Value</span><strong>{position.value === null ? "—" : usd(position.value)}</strong></div>
-                            <div><span>Unrealized profit</span><strong>{position.value === null ? "—" : usd(position.value - cost)}</strong></div>
-                        </div>
-                    </article>;
-                })}
-            </div> : <p className={styles.empty}>No paper positions yet. <Link href="/dashboard">Open an event</Link>, choose an outcome and select Paper.</p>}
-        </section>
+        <OpenPositions
+            heading="Paper positions"
+            positions={openPositions}
+            empty={<>No paper positions yet. <Link href="/dashboard">Open an event</Link>, choose an outcome and select Paper.</>}
+        />
 
         <TrackedTradesSection mode="paper" trades={trackedTrades.map((trade) => {
-            const { title, eventTitle } = label(trade.conditionId);
+            const { title, eventTitle, eventSlug } = label(trade.conditionId);
             return {
                 id: trade.id,
                 orderId: trade.entryOrderId,
@@ -118,6 +87,7 @@ export default async function PaperTradesView({ userId, bots }: { userId: string
                 closedAt: trade.closedAt?.toISOString() ?? null,
                 marketTitle: title,
                 eventTitle,
+                eventSlug,
             };
         })} />
 
@@ -128,22 +98,22 @@ export default async function PaperTradesView({ userId, bots }: { userId: string
             </div>
             {orders.length ? <div className={styles.list}>
                 {orders.map((order) => {
-                    const { title, eventTitle } = label(order.conditionId);
+                    const { title, eventTitle, eventSlug } = label(order.conditionId);
                     const canTrack = order.side === "buy" && (trackedOrders.has(order.id) || heldAssets.has(order.assetId));
                     return <article className={styles.trade} key={order.id}>
                         <div className={styles.tradeTop}>
                             <div className={styles.tradeTitle}>
                                 <span className={outcomeClass(order.outcome)}>{order.outcome}</span>
-                                <div><h3>{title}</h3><p>{eventTitle}</p></div>
+                                <div><MarketTitle title={title} eventSlug={eventSlug} /><p>{eventTitle}</p></div>
                             </div>
                             <span className={styles.status}><span />{sideLabels[order.side]}</span>
                         </div>
                         <div className={styles.orderDetails}>
                             <div><span>Shares</span><strong>{shares(order.shares)}</strong></div>
                             <div><span>Average price</span><strong>{cents(Number(order.averagePrice))}</strong></div>
-                            <div><span>Trade value</span><strong>{usd(Number(order.value))}</strong></div>
-                            <div><span>Fee</span><strong>{usd(Number(order.fee), 5)}</strong></div>
-                            {order.realizedProfit !== null && <div><span>Profit after fees</span><strong>{usd(Number(order.realizedProfit))}</strong></div>}
+                            <div><span>Trade value</span><strong>{formatUsd(Number(order.value))}</strong></div>
+                            <div><span>Fee</span><strong>{formatUsd(Number(order.fee), 5)}</strong></div>
+                            {order.realizedProfit !== null && <div><span>Profit after fees</span><strong>{formatUsd(Number(order.realizedProfit))}</strong></div>}
                         </div>
                         {canTrack && <div className={styles.paperTrack}>
                             <TrackPolymarketTradeButton mode="paper" orderId={order.id} alreadyTracked={trackedOrders.has(order.id)} />
@@ -159,5 +129,5 @@ export default async function PaperTradesView({ userId, bots }: { userId: string
             liquidity, and matching delays and fee rebates are not simulated, so live results can be worse.
         </p>
         <ResetPaperAccount startingBalance={overview.startingBalance} />
-    </>;
+    </LivePricesProvider>;
 }

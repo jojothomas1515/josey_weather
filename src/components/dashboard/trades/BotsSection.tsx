@@ -1,9 +1,10 @@
 import { listBotsForUser } from "@/bot/control";
 import { getPolymarketAccountStatus } from "@/lib/polymarket-account";
+import type { BotMode } from "@/bot/executors/types";
 import BotControls from "@/components/dashboard/trades/BotControls";
 import styles from "@/app/dashboard/trades/Trades.module.css";
 
-export default async function BotsSection({ userId }: { userId: string }) {
+export default async function BotsSection({ userId, mode }: { userId: string; mode: BotMode }) {
     const [bots, account] = await Promise.all([listBotsForUser(userId), getPolymarketAccountStatus(userId)]);
     const canStartLive = account.hasApiCredentials && account.hasSignerKey;
 
@@ -13,7 +14,7 @@ export default async function BotsSection({ userId }: { userId: string }) {
             <span>{bots.length} available</span>
         </div>
         <div className={styles.botGrid}>
-            {bots.map((bot) => <BotControls key={bot.botType} bot={bot} canStartLive={canStartLive} />)}
+            {bots.map((bot) => <BotControls key={`${bot.botType}:${mode}`} bot={bot} mode={mode} canStartLive={canStartLive} />)}
         </div>
     </section>;
 }
