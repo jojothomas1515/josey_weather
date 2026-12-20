@@ -52,6 +52,14 @@ export function checkPriceCents(priceCents: number, tickSize: number | null, nam
     return { ok: true, priceUnits, price: priceUnits / PRICE_UNITS_PER_DOLLAR };
 }
 
+/** The lowest price this market accepts that is not below `price`. Null if there is none or the step is unknown. */
+export function roundUpToPriceStep(price: number, tickSize: number | null): number | null {
+    const tickUnits = tickSizeToUnits(tickSize);
+    if (tickUnits === null || !Number.isFinite(price) || price <= 0) return null;
+    const priceUnits = Math.ceil(price * PRICE_UNITS_PER_DOLLAR / tickUnits - FLOAT_TOLERANCE) * tickUnits;
+    return priceUnits <= PRICE_UNITS_PER_DOLLAR - tickUnits ? priceUnits / PRICE_UNITS_PER_DOLLAR : null;
+}
+
 /** Validates a limit buy against the market's rules and works out its exact size and maximum cost. */
 export function quoteLimitOrder(input: LimitOrderInput): LimitOrderQuote {
     if (tickSizeToUnits(input.tickSize) === null) {

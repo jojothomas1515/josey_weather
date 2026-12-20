@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { priceToSellAll, sellableShares, sharesWantedAt } from "@/lib/exit-price";
-import { checkPriceCents } from "@/lib/limit-order";
+import { checkPriceCents, roundUpToPriceStep } from "@/lib/limit-order";
 
 const bids = [{ price: "0.10", size: "500" }, { price: "0.27", size: "60" }, { price: "0.29", size: "40" }];
 
@@ -34,4 +34,16 @@ test("a minimum price must be on the market's step and inside its range", () => 
     assert.equal(checkPriceCents(100, 0.01, "minimum price").ok, false);
     assert.equal(checkPriceCents(0, 0.01, "minimum price").ok, false);
     assert.equal(checkPriceCents(29, null, "minimum price").ok, false);
+});
+
+test("targets round up to the next valid price and never below", () => {
+    assert.equal(roundUpToPriceStep(0.319, 0.01), 0.32);
+    assert.equal(roundUpToPriceStep(0.29 * 1.1, 0.001), 0.319);
+    assert.equal(roundUpToPriceStep(0.44, 0.01), 0.44);
+    assert.equal(roundUpToPriceStep(0.1 + 0.2, 0.01), 0.3);
+    assert.equal(roundUpToPriceStep(0.3001, 0.0025), 0.3025);
+    assert.equal(roundUpToPriceStep(0.001, 0.01), 0.01);
+    assert.equal(roundUpToPriceStep(0.995, 0.01), null);
+    assert.equal(roundUpToPriceStep(0.5, null), null);
+    assert.equal(roundUpToPriceStep(Number.NaN, 0.01), null);
 });

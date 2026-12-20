@@ -6,8 +6,11 @@ import { withUserOrderLock } from "@/bot/order-lock";
 import { report } from "@/bot/report";
 import { trackedTrades } from "@/db/schema/tracked-trades";
 import db from "@/lib/drizzle";
+import { roundUpToPriceStep } from "@/lib/limit-order";
 import { getPolymarketClientForUser } from "@/lib/polymarket-account";
 import { targetPriceForTrade } from "@/lib/take-profit";
+import publicClient from "@/services/polymarket";
+import { wasOrderNeverSent } from "@/services/polymarket-secure";
 
 /** Sells real positions through the user's Polymarket account. */
 export async function createLiveExecutor(userId: string): Promise<TradeExecutor> {
@@ -29,7 +32,21 @@ export async function createLiveExecutor(userId: string): Promise<TradeExecutor>
             ));
     };
 
-    const close = async (trade: WatchedTrade, minimumPrice: number, signal: AbortSignal): Promise<CloseOutcome> => {
+    const close = async (trade: WatchedTrade, targetPrice: number, signal: AbortSignal): Promise<CloseOutcome> => {
+        // Polymarket refuses prices between two steps. Rounding up never sells below the target.
+        let minimumPrice: number | null;
+        try {
+            const { tickSize } = await publicClient.getOrderBook(trade.assetId);
+            minimumPrice = roundUpToPriceStep(targetPrice, Number(tickSize));
+        } catch {
+            report("warn", "Could not read this market's price step; the sell will be retried.", trade.id);
+            return "retry";
+        }
+        if (minimumPrice === null) {
+            report("warn", "This market has no valid price at or above the target; leaving the trade active.", trade.id);
+            return "retry";
+        }
+
         const [claimed] = await db.update(trackedTrades)
             .set({ status: "closing" })
             .where(and(
@@ -110,7 +127,12 @@ export async function createLiveExecutor(userId: string): Promise<TradeExecutor>
             }
             report("info", "Tracked trade closed after its take-profit order filled.", trade.id);
             return "done";
-        } catch {
+        } catch (error) {
+            if (sellSubmissionStarted && !sellMatched && wasOrderNeverSent(error)) {
+                await releaseClaim(trade.id).catch(() => undefined);
+                report("error", "Take-profit sell was refused before it was sent; it will be retried.", trade.id);
+                return "retry";
+            }
             if (sellSubmissionStarted) {
                 report("error", sellMatched
                     ? "Sell filled but persistence failed; the trade remains claimed for reconciliation."

@@ -1,12 +1,11 @@
 import "server-only";
 
-import { InsufficientLiquidityError, SigningError, UserInputError } from "@polymarket/client";
 import { and, eq, gt, inArray, notInArray, sql } from "drizzle-orm";
 import { withUserOrderLock } from "@/bot/order-lock";
 import { trackedTrades } from "@/db/schema/tracked-trades";
 import db from "@/lib/drizzle";
 import { sellableShares } from "@/lib/exit-price";
-import type { PolyMarketSecure } from "@/services/polymarket-secure";
+import { wasOrderNeverSent, type PolyMarketSecure } from "@/services/polymarket-secure";
 
 const LOCK_WAIT_MS = 15_000;
 /** A sale the bot started longer ago than this has finished or was abandoned. */
@@ -25,11 +24,6 @@ const UNCERTAIN: LiveExitResult = {
     status: "uncertain",
     message: "Polymarket did not confirm this sale, so your shares may have been sold. Check your positions on Polymarket before trying again.",
 };
-
-/** These are thrown while the order is being prepared, so it was never sent. */
-function wasNeverSent(error: unknown): boolean {
-    return error instanceof UserInputError || error instanceof InsufficientLiquidityError || error instanceof SigningError;
-}
 
 /**
  * Sells every share of one outcome with a fill-or-kill order at `minPrice` or better, and ends its targets.
@@ -122,7 +116,7 @@ export async function sellLivePosition(account: LiveExitAccount, input: {
             }
         });
     } catch (error) {
-        if (submitted && !wasNeverSent(error)) return UNCERTAIN;
+        if (submitted && !wasOrderNeverSent(error)) return UNCERTAIN;
         await release().catch(() => undefined);
         return notSold(waiting.signal.aborted
             ? "Another order is still being sent for your account, so nothing was sold. Try again in a moment."

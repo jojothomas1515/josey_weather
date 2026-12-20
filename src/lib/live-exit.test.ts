@@ -193,7 +193,7 @@ async function startBot() {
         [secret],
     );
     reports = captureReports();
-    const prices = fakeMarketPrices();
+    const prices = fakeMarketPrices({ fetchOrderBook: async () => ({ tickSize: 0.01 }) });
     handle = await startTrackedTradeBot("ann", "live");
     return prices;
 }

@@ -3,8 +3,11 @@ import "server-only";
 import {
     AssetType,
     createSecureClient,
+    InsufficientLiquidityError,
     OrderSide,
     OrderType,
+    SigningError,
+    UserInputError,
     WalletType,
     type SecureClient,
     type SecureClientOptions,
@@ -17,6 +20,11 @@ type OptionsWithoutSigner<T> = T extends { signer: unknown } ? Omit<T, "signer">
 type PolyMarketSecureOptions = OptionsWithoutSigner<SecureClientOptions>;
 type ApiCredentials = Awaited<ReturnType<typeof createSecureClient>>["credentials"];
 type OrderResponse = Awaited<ReturnType<SecureClient["placeMarketOrder"]>>;
+
+/** True for errors thrown while an order is being prepared, which means it never reached Polymarket. */
+export function wasOrderNeverSent(error: unknown): boolean {
+    return error instanceof UserInputError || error instanceof InsufficientLiquidityError || error instanceof SigningError;
+}
 
 export type PolymarketOpenOrder = {
     id: string;
