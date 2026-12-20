@@ -85,6 +85,6 @@ export default function TrackedTradesSection({ trades: allTrades, mode, tab }: {
                     </footer>
                 </article>;
             })}
-        </div> : <p className={styles.empty}>No targets are being tracked. Choose a buy in <Link href={tradesUrl(mode, "history")}>History</Link> to set one.</p>}
+        </div> : <p className={styles.empty}>No targets are being tracked. Set one on an open position above, or on a buy in <Link href={tradesUrl(mode, "history")}>History</Link> to set one.</p>}
     </section>;
 }

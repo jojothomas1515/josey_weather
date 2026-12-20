@@ -14,6 +14,8 @@ import {
     type FeeTerms,
     type SimulatedFill,
 } from "@/lib/paper-fill";
+import { buysToTrack } from "@/lib/position-buys";
+import { takeProfitColumns, targetPriceForRule, type TakeProfitRule } from "@/lib/take-profit";
 
 export const DEFAULT_PAPER_BALANCE = "1000";
 const HISTORY_LIMIT = 50;
@@ -156,10 +158,6 @@ export async function recordPaperBuy(database: PaperDatabase, input: {
     });
 }
 
-export type PaperTarget =
-    | { exitProfitMode: "percentage"; targetProfitPercent: number }
-    | { exitProfitMode: "price_per_share"; targetProfitPricePerShare: number };
-
 const isUsersBuy = (userId: string, orderId: string) => and(
     eq(paperOrders.id, orderId),
     eq(paperOrders.userId, userId),
@@ -175,26 +173,50 @@ export async function trackPaperOrder(
     database: PaperDatabase,
     userId: string,
     orderId: string,
-    target: PaperTarget,
+    target: TakeProfitRule,
 ): Promise<"tracked" | "already-tracked" | "not-held"> {
     return withLockedAccount(database, userId, async (tx) => {
         const [order] = await tx.select().from(paperOrders).where(isUsersBuy(userId, orderId));
         if (!order || !(await getPosition(tx, userId, order.assetId))) return "not-held";
 
-        const inserted = await tx.insert(paperTrackedTrades).values({
-            userId,
-            entryOrderId: order.id,
-            conditionId: order.conditionId,
-            assetId: order.assetId,
-            entryPricePerShare: order.averagePrice,
-            entryShares: order.shares,
-            exitProfitMode: target.exitProfitMode,
-            targetProfitPercent: target.exitProfitMode === "percentage" ? String(target.targetProfitPercent) : null,
-            targetProfitPricePerShare: target.exitProfitMode === "price_per_share"
-                ? String(target.targetProfitPricePerShare)
-                : null,
-        }).onConflictDoNothing({ target: paperTrackedTrades.entryOrderId }).returning({ id: paperTrackedTrades.id });
-        return inserted.length ? "tracked" : "already-tracked";
+        return await insertTarget(tx, order, order.shares, target) ? "tracked" : "already-tracked";
+    });
+}
+
+async function insertTarget(tx: PaperTransaction, order: PaperOrder, shares: string, target: TakeProfitRule): Promise<boolean> {
+    const inserted = await tx.insert(paperTrackedTrades).values({
+        userId: order.userId,
+        entryOrderId: order.id,
+        conditionId: order.conditionId,
+        assetId: order.assetId,
+        entryPricePerShare: order.averagePrice,
+        entryShares: shares,
+        ...takeProfitColumns(target),
+    }).onConflictDoNothing({ target: paperTrackedTrades.entryOrderId }).returning({ id: paperTrackedTrades.id });
+    return inserted.length > 0;
+}
+
+/** Sets a target on every buy in a position that has none yet. Returns how many, or why none were set. */
+export async function trackPaperPosition(
+    database: PaperDatabase,
+    userId: string,
+    assetId: string,
+    target: TakeProfitRule,
+): Promise<number | "not-held" | "above-maximum"> {
+    return withLockedAccount(database, userId, async (tx) => {
+        const position = await getPosition(tx, userId, assetId);
+        if (!position) return "not-held";
+        const buys = await tx.select({ order: paperOrders, status: paperTrackedTrades.status })
+            .from(paperOrders)
+            .leftJoin(paperTrackedTrades, eq(paperTrackedTrades.entryOrderId, paperOrders.id))
+            .where(and(eq(paperOrders.userId, userId), eq(paperOrders.assetId, assetId), eq(paperOrders.side, "buy")))
+            .orderBy(desc(paperOrders.createdAt));
+        const picked = buysToTrack(Number(position.shares), buys.map(({ order, status }) => ({
+            order, shares: order.shares, targetStatus: status ?? undefined,
+        })));
+        if (picked.some(({ buy }) => targetPriceForRule(Number(buy.order.averagePrice), target) === null)) return "above-maximum";
+        for (const { buy, shares } of picked) await insertTarget(tx, buy.order, shares, target);
+        return picked.length;
     });
 }
 

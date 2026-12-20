@@ -4,6 +4,7 @@ import type { Market } from "@polymarket/client";
 import db from "@/lib/drizzle";
 import { formatUsd } from "@/lib/format-usd";
 import { getPaperOverview, isBotSale } from "@/lib/paper-account";
+import { openTargetShares } from "@/lib/position-buys";
 import type { TradesTab } from "@/lib/trades-url";
 import publicClient from "@/services/polymarket";
 import { LivePricesProvider } from "@/components/dashboard/trades/LivePrices";
@@ -48,12 +49,14 @@ export default async function PaperTradesView({ userId, tab, bots }: { userId: s
         };
     };
 
+    const targetedShares = openTargetShares(trackedTrades);
     const openPositions = positions.map((position): OpenPosition => ({
         assetId: position.assetId,
         outcome: position.outcome,
         ...label(position.conditionId),
         shares: position.shares,
         cost: position.cost,
+        targetedShares: targetedShares.get(position.assetId) ?? 0,
         price: currentPrice(marketsById.get(position.conditionId), position.assetId),
     }));
     const trackedOrders = new Set(trackedTrades.map((trade) => trade.entryOrderId));
@@ -107,7 +110,7 @@ export default async function PaperTradesView({ userId, tab, bots }: { userId: s
                             {order.realizedProfit !== null && <div><span>Profit after fees</span><strong>{formatUsd(Number(order.realizedProfit))}</strong></div>}
                         </div>
                         {canTrack && <div className={styles.paperTrack}>
-                            <TrackPolymarketTradeButton mode="paper" orderId={order.id} alreadyTracked={trackedOrders.has(order.id)} />
+                            <TrackPolymarketTradeButton mode="paper" source={{ orderId: order.id }} alreadyTracked={trackedOrders.has(order.id)} />
                         </div>}
                         <footer className={styles.tradeFooter}><span>{date(order.createdAt)}</span></footer>
                     </article>;

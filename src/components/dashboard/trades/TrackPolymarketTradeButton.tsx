@@ -2,8 +2,9 @@
 
 import { useActionState, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { trackPaperTrade } from "@/actions/paper.actions";
+import { trackPaperPosition, trackPaperTrade } from "@/actions/paper.actions";
 import {
+    trackPolymarketPosition,
     trackPolymarketTrade,
     type TrackPolymarketTradeActionState,
 } from "@/actions/tracked-trades.actions";
@@ -11,17 +12,26 @@ import styles from "@/app/dashboard/trades/Trades.module.css";
 
 const initialState: TrackPolymarketTradeActionState = { status: "idle", message: "" };
 
-export default function TrackPolymarketTradeButton({ orderId, alreadyTracked, mode = "live" }: {
-    orderId: string;
+/** `source` is one buy order, or an open position to set a target on all of its untracked buys. */
+export type TrackSource = { orderId: string } | { assetId: string; label: string; partlyTracked: boolean };
+
+export default function TrackPolymarketTradeButton({ source, alreadyTracked, mode = "live" }: {
+    source: TrackSource;
     mode?: "live" | "paper";
     alreadyTracked: boolean;
 }) {
+    const position = "assetId" in source ? source : null;
+    const sourceId = "assetId" in source ? source.assetId : source.orderId;
+    const buttonText = position?.partlyTracked ? "Track remaining shares" : "Track for take profit";
+    const save = position
+        ? mode === "paper" ? trackPaperPosition : trackPolymarketPosition
+        : mode === "paper" ? trackPaperTrade : trackPolymarketTrade;
     const router = useRouter();
     const [isOpen, setIsOpen] = useState(false);
     const [exitProfitMode, setExitProfitMode] = useState<"percentage" | "price_per_share">("percentage");
     const [state, action, pending] = useActionState(
         async (previousState: TrackPolymarketTradeActionState, formData: FormData) => {
-            const result = await (mode === "paper" ? trackPaperTrade : trackPolymarketTrade)(previousState, formData);
+            const result = await save(previousState, formData);
             if (result.status === "success") {
                 setIsOpen(false);
                 router.refresh();
@@ -43,20 +53,25 @@ export default function TrackPolymarketTradeButton({ orderId, alreadyTracked, mo
     if (alreadyTracked) return <span className={styles.trackedLabel}>Target saved</span>;
 
     return <div className={styles.trackControl}>
-        <button className={styles.trackButton} type="button" onClick={() => setIsOpen(true)}>
-            Track for take profit
+        <button
+            className={position ? styles.secondaryButton : styles.trackButton}
+            type="button"
+            onClick={() => setIsOpen(true)}
+            aria-label={position ? `${buttonText}: ${position.label}` : undefined}
+        >
+            {buttonText}
         </button>
         {isOpen && <div className={styles.modalBackdrop} onMouseDown={(event) => {
             if (event.target === event.currentTarget && !pending) setIsOpen(false);
         }}>
-        <section className={styles.trackModal} role="dialog" aria-modal="true" aria-labelledby={`track-title-${orderId}`}>
+        <section className={styles.trackModal} role="dialog" aria-modal="true" aria-labelledby={`track-title-${sourceId}`}>
             <div className={styles.modalHeading}>
-                <div><p className={styles.modalEyebrow}>{mode === "paper" ? "Paper take profit" : "Automated take profit"}</p><h2 id={`track-title-${orderId}`}>Track this filled order</h2></div>
+                <div><p className={styles.modalEyebrow}>{mode === "paper" ? "Paper take profit" : "Automated take profit"}</p><h2 id={`track-title-${sourceId}`}>{position ? `Track ${position.label}` : "Track this filled order"}</h2></div>
                 <button className={styles.modalClose} type="button" onClick={() => setIsOpen(false)} disabled={pending} aria-label="Close dialog">×</button>
             </div>
-            <p className={styles.modalDescription}>Choose when the bot should sell these shares. The take-profit bot must be running {mode === "paper" ? "in Paper mode" : "in Live mode"} for this to happen; start it under Bots on this page.{mode === "paper" && " The target is the price before fees, as it is live."}</p>
+            <p className={styles.modalDescription}>Choose when the bot should sell these shares. The take-profit bot must be running {mode === "paper" ? "in Paper mode" : "in Live mode"} for this to happen; start it under Bots on this page.{mode === "paper" && " The target is the price before fees, as it is live."}{position && " If you bought these shares in several orders, each buy gets its own target, based on its own price."}</p>
             <form action={action} className={styles.trackForm}>
-            <input type="hidden" name="orderId" value={orderId} />
+            <input type="hidden" name={position ? "assetId" : "orderId"} value={sourceId} />
             <label>Take-profit target
                 <select
                     name="exitProfitMode"

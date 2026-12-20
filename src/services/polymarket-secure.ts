@@ -256,6 +256,17 @@ export class PolyMarketSecure {
         return aggregateBuyFills(matchingTrades, orderId)[0] ?? null;
     }
 
+    /** Every filled buy of one outcome, newest first. */
+    async listFilledBuys(privateKey: string, assetId: string, conditionId: string): Promise<PolymarketFilledBuyOrder[]> {
+        const client = await this.connect(privateKey);
+        const trades: AccountTrade[] = [];
+        // By market, because a buy can be matched against a trade of the opposite outcome.
+        for await (const page of client.listAccountTrades({ market: conditionId })) trades.push(...page.items);
+        return aggregateBuyFills(trades)
+            .filter((buy) => buy.assetId === assetId)
+            .sort((a, b) => Date.parse(b.lastFilledAt) - Date.parse(a.lastFilledAt));
+    }
+
     async isOrderOpen(privateKey: string, orderId: string): Promise<boolean> {
         const client = await this.connect(privateKey);
         const paginator = client.account.walletType === WalletType.DEPOSIT_WALLET

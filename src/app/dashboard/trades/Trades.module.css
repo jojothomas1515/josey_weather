@@ -98,3 +98,5 @@
 .exitChoice input[type="number"] { width: 100%; min-height: 2.8rem; padding: .45rem .7rem; border: var(--border); border-radius: .55rem; background: var(--background); color: var(--foreground); font: inherit; font-variant-numeric: tabular-nums; }
 .exitHint { color: var(--dull); font-size: .8rem; line-height: 1.5; }
 .exitHint button { padding: 0; border: 0; background: none; color: var(--foreground); font: inherit; font-weight: 650; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.positionActions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-top: 1rem; }
+.positionActions .trackControl { margin-top: 0; }

@@ -14,6 +14,7 @@ import {
     settlePaperPositions,
     stopTrackingPaperTrade,
     trackPaperOrder,
+    trackPaperPosition,
     type PaperDatabase,
 } from "@/lib/paper-account";
 import { fromMicro, simulateBuy, toMicro } from "@/lib/paper-fill";
@@ -270,4 +271,37 @@ test("stopping tracking keeps the shares, and the buy can be tracked again", asy
     assert.equal(overview.positions.length, 1);
     assert.equal(overview.trackedTrades.length, 0);
     assert.equal(await trackPaperOrder(database, "ann", trade.entryOrderId, target), "tracked");
+});
+
+const trackAll = (database: PaperDatabase, rule: Parameters<typeof trackPaperPosition>[3] = target, userId = "ann") =>
+    trackPaperPosition(database, userId, market.assetId, rule);
+
+test("tracking a position sets a target on each untracked buy it still holds", async () => {
+    const { database, addUser } = await setup();
+    await addUser("bob");
+    assert.equal(await trackAll(database), "not-held");
+    await buyAndTrack(database, "a");
+    await buy(database, "b", "15");
+    assert.equal(await trackAll(database, target, "bob"), "not-held");
+    assert.equal(await trackAll(database), 1);
+    assert.equal(await trackAll(database), 0);
+    const trades = await listTrackingPaperTrades(database, "ann");
+    assert.deepEqual(trades.map((trade) => Number(trade.entryShares)).sort(), [100, 50]);
+});
+
+test("tracking a position ignores buys from before it was sold and bought again", async () => {
+    const { database } = await setup();
+    await buy(database, "old");
+    assert.ok(await exit(database));
+    await buy(database, "new", "15");
+    assert.equal(await trackAll(database), 1);
+    assert.deepEqual((await listTrackingPaperTrades(database, "ann")).map((trade) => Number(trade.entryShares)), [50]);
+});
+
+test("a position target above $1 saves nothing, and a double click saves one", async () => {
+    const { database } = await setup();
+    await buy(database, "a");
+    assert.equal(await trackAll(database, { exitProfitMode: "percentage", targetProfitPercent: 900 }), "above-maximum");
+    assert.deepEqual((await Promise.all([trackAll(database), trackAll(database)])).sort(), [0, 1]);
+    assert.equal((await listTrackingPaperTrades(database, "ann")).length, 1);
 });

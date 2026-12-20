@@ -6,7 +6,7 @@ import { UserInputError } from "@polymarket/client";
 import { startTrackedTradeBot, type TrackedTradeBotHandle } from "@/bot/tracked-trade-bot";
 import { sellLivePosition, type LiveExitAccount } from "@/lib/live-exit";
 import { encryptPolymarketCredential } from "@/lib/polymarket-credentials-crypto";
-import { stopTrackingTrade } from "@/lib/tracked-trades";
+import { stopTrackingTrade, trackLivePosition } from "@/lib/tracked-trades";
 import { PolyMarketSecure } from "@/services/polymarket-secure";
 import { captureReports, fakeMarketPrices, useTestDatabase } from "@/test/bot-fakes";
 import { createTestDatabase } from "@/test/test-database";
@@ -237,4 +237,38 @@ test("tracking cannot be stopped during a sale or by another user", async () => 
     assert.equal(await stopTrackingTrade("ann", closing), false);
     assert.equal(await stopTrackingTrade("bob", open), false);
     assert.deepEqual(await targets(), ["a closing -", "b tracking -"]);
+});
+
+function trackPosition(buys: [string, string][], openOrders: string[] = [], targetProfitPercent = 10) {
+    const reader = {
+        getCurrentPositionSize: async () => held,
+        listFilledBuys: async () => buys.map(([orderId, filledShares]) => ({
+            orderId, filledShares, assetId: "asset", conditionId: "condition", outcome: "Yes", averagePrice: "0.4", lastFilledAt: "",
+        })),
+        listOpenOrders: async () => ({ orders: openOrders.map((id) => ({ id })), limitReached: false }),
+    } as unknown as Parameters<typeof trackLivePosition>[0]["client"];
+    return trackLivePosition({ privateKey: "test-only", client: reader }, {
+        userId: "ann", assetId: "asset", conditionId: "condition", target: { exitProfitMode: "percentage", targetProfitPercent },
+    });
+}
+
+test("tracking a real position sets a target on each untracked buy it still holds", async () => {
+    await track("b");
+    await track("d", { user: "bob" });
+    held = 130;
+    assert.equal(await trackPosition([["a", "50"], ["b", "50"], ["c", "100"], ["older", "70"]]), 2);
+    const { rows } = await client.query<{ order_id: string; entry_shares: string }>(
+        "SELECT order_id, entry_shares FROM tracked_trades WHERE user_id = 'ann' ORDER BY order_id",
+    );
+    assert.deepEqual(rows.map((row) => [row.order_id, Number(row.entry_shares)]), [["a", 50], ["b", 50], ["c", 30]]);
+    assert.equal(await trackPosition([["a", "50"], ["b", "50"], ["c", "100"]]), 0);
+});
+
+test("a real position that cannot be tracked saves nothing and says why", async () => {
+    assert.equal(await trackPosition([]), "no-buys");
+    assert.equal(await trackPosition([["a", "100"]], ["a"]), "still-open");
+    assert.equal(await trackPosition([["a", "100"]], [], 900), "above-maximum");
+    held = 0;
+    assert.equal(await trackPosition([["a", "100"]]), "not-held");
+    assert.deepEqual(await targets(), []);
 });

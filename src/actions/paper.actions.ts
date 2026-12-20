@@ -4,12 +4,12 @@ import { revalidatePath } from "next/cache";
 import db from "@/lib/drizzle";
 import { getCurrentSession } from "@/lib/get-current-session";
 import { displayPrice, quoteUpdates } from "@/lib/market-price";
-import { exitPaperPosition as sellPosition, getPaperBuyOrder, recordPaperBuy, resetPaperAccount as resetAccount, stopTrackingPaperTrade as stopTracking, trackPaperOrder } from "@/lib/paper-account";
+import { exitPaperPosition as sellPosition, getPaperBuyOrder, recordPaperBuy, resetPaperAccount as resetAccount, stopTrackingPaperTrade as stopTracking, trackPaperOrder, trackPaperPosition as trackPosition } from "@/lib/paper-account";
 import { fromMicro, resolveFeeTerms, sharesToUsd, simulateBuy, toMicro } from "@/lib/paper-fill";
-import { getTakeProfitTarget } from "@/lib/take-profit";
+import { targetPriceForRule } from "@/lib/take-profit";
 import publicClient from "@/services/polymarket";
 import { ExitPaperPositionSchema, PaperOrderIdSchema, PlacePaperOrderSchema, ResetPaperAccountSchema } from "@/validators/paper.validator";
-import { StopTrackingTradeSchema, TrackPolymarketTradeSchema } from "@/validators/tracked-trade.validator";
+import { StopTrackingTradeSchema, TrackPolymarketTradeSchema, TrackPositionSchema } from "@/validators/tracked-trade.validator";
 
 export type PaperActionState = {
     status: "idle" | "success" | "error" | "setup-required";
@@ -127,17 +127,36 @@ export async function trackPaperTrade(_previousState: PaperActionState, formData
     try {
         const order = await getPaperBuyOrder(db, userId, target.orderId);
         if (!order) return failure("This paper order was not found.");
-        const targetPrice = getTakeProfitTarget(
-            Number(order.averagePrice),
-            target.exitProfitMode,
-            target.exitProfitMode === "percentage" ? target.targetProfitPercent : null,
-            target.exitProfitMode === "price_per_share" ? target.targetProfitPricePerShare : null,
-        );
-        if (targetPrice === null) return failure("This take-profit target is above the maximum outcome price of $1.");
+        if (targetPriceForRule(Number(order.averagePrice), target) === null) return failure("This take-profit target is above the maximum outcome price of $1.");
 
         const result = await trackPaperOrder(db, userId, order.id, target);
         if (result === "not-held") return failure("You no longer hold these paper shares.");
         if (result === "already-tracked") return failure("This paper order is already tracked.");
+        revalidatePath("/dashboard/trades");
+        return { status: "success", message: "Paper take-profit target saved." };
+    } catch {
+        return failure("Could not save this paper target. Try again.");
+    }
+}
+
+/** Sets a take-profit target on every buy in an open paper position that has none yet. */
+export async function trackPaperPosition(_previousState: PaperActionState, formData: FormData): Promise<PaperActionState> {
+    const userId = (await getCurrentSession())?.user.id;
+    if (!userId) return failure("Sign in again to track this position.");
+
+    const parsed = TrackPositionSchema.safeParse({
+        assetId: formData.get("assetId"),
+        exitProfitMode: formData.get("exitProfitMode"),
+        targetProfitPercent: formData.get("targetProfitPercent"),
+        targetProfitPricePerShare: formData.get("targetProfitPricePerShare"),
+    });
+    if (!parsed.success) return failure(parsed.error.issues[0]?.message ?? "Check the take-profit settings.");
+
+    try {
+        const result = await trackPosition(db, userId, parsed.data.assetId, parsed.data);
+        if (result === "not-held") return failure("You no longer hold this position.");
+        if (result === "above-maximum") return failure("This take-profit target is above the maximum outcome price of $1.");
+        if (result === 0) return failure("Every buy in this position is already tracked.");
         revalidatePath("/dashboard/trades");
         return { status: "success", message: "Paper take-profit target saved." };
     } catch {

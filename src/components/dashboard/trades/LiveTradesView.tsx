@@ -3,6 +3,7 @@ import Link from "next/link";
 import { getMarketLabels } from "@/lib/market-labels";
 import { getActivePolymarketOrdersForUser, getOpenPositionsForUser, getRecentFilledBuyOrdersForUser } from "@/lib/polymarket-account";
 import { getTrackedTradesForUser } from "@/lib/tracked-trades";
+import { openTargetShares } from "@/lib/position-buys";
 import type { TradesTab } from "@/lib/trades-url";
 import CancelOrderButton from "@/components/dashboard/trades/CancelOrderButton";
 import { LivePricesProvider } from "@/components/dashboard/trades/LivePrices";
@@ -49,6 +50,7 @@ export default async function LiveTradesView({ userId, tab, bots }: { userId: st
         ...trackableFilledBuys.map((order) => order.conditionId),
         ...(positions ?? []).map((position) => position.conditionId),
     ]);
+    const targetedShares = openTargetShares(trackedTrades);
     const openPositions = (positions ?? []).map((position): OpenPosition => {
         const market = marketLabels.get(position.conditionId);
         const price = Number(position.price);
@@ -60,6 +62,7 @@ export default async function LiveTradesView({ userId, tab, bots }: { userId: st
             eventSlug: market?.eventSlug ?? position.eventSlug,
             shares: position.shares,
             cost: position.cost,
+            targetedShares: targetedShares.get(position.assetId) ?? 0,
             price: Number.isFinite(price) ? price : null,
             resolved: position.resolved,
         };
@@ -138,7 +141,7 @@ export default async function LiveTradesView({ userId, tab, bots }: { userId: st
                             <div><span>Order ID</span><strong title={order.orderId}>{order.orderId.slice(0, 12)}…</strong></div>
                         </div>
                         <TrackPolymarketTradeButton
-                            orderId={order.orderId}
+                            source={{ orderId: order.orderId }}
                             alreadyTracked={trackedOrderIds.has(order.orderId)}
                         />
                         <footer className={styles.tradeFooter}>

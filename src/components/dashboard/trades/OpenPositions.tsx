@@ -2,8 +2,10 @@
 
 import { useState, type ReactNode } from "react";
 import { formatUsd } from "@/lib/format-usd";
+import { targetCoverage } from "@/lib/position-buys";
 import ExitLivePosition from "@/components/dashboard/trades/ExitLivePosition";
 import ExitPaperPosition from "@/components/dashboard/trades/ExitPaperPosition";
+import TrackPolymarketTradeButton from "@/components/dashboard/trades/TrackPolymarketTradeButton";
 import { useLivePrices } from "@/components/dashboard/trades/LivePrices";
 import MarketTitle from "@/components/dashboard/trades/MarketTitle";
 import styles from "@/app/dashboard/trades/Trades.module.css";
@@ -19,6 +21,8 @@ export type OpenPosition = {
     cost: string;
     /** The price when the page loaded, used until the live one arrives. */
     price: number | null;
+    /** Shares that already have an unfinished take-profit target. */
+    targetedShares: number;
     /** The market has a final result, so its price no longer moves. */
     resolved?: boolean;
 };
@@ -48,6 +52,8 @@ export default function OpenPositions({ mode, heading, positions, empty }: {
                 const value = price === null ? null : price * Number(position.shares);
                 const cost = Number(position.cost);
                 const outcome = position.outcome.toLowerCase();
+                const label = `${position.outcome} on ${position.title}`;
+                const coverage = targetCoverage(Number(position.shares), position.targetedShares);
                 return <article className={styles.trade} key={position.assetId}>
                     <div className={styles.tradeTop}>
                         <div className={styles.tradeTitle}>
@@ -66,14 +72,21 @@ export default function OpenPositions({ mode, heading, positions, empty }: {
                         <div><span>Value</span><strong>{value === null ? "—" : formatUsd(value)}</strong></div>
                         <div><span>Unrealized profit</span><strong>{value === null ? "—" : formatUsd(value - cost)}</strong></div>
                     </div>
-                    {mode === "paper"
-                        ? <ExitPaperPosition assetId={position.assetId} label={`${position.outcome} on ${position.title}`} onSold={setSoldMessage} />
-                        : !position.resolved && <ExitLivePosition
-                            assetId={position.assetId}
-                            label={`${position.outcome} on ${position.title}`}
-                            held={Number(position.shares)}
-                            onSold={setSoldMessage}
-                        />}
+                    {!position.resolved && <div className={styles.positionActions}>
+                        {mode === "paper"
+                            ? <ExitPaperPosition assetId={position.assetId} label={label} onSold={setSoldMessage} />
+                            : <ExitLivePosition
+                                assetId={position.assetId}
+                                label={label}
+                                held={Number(position.shares)}
+                                onSold={setSoldMessage}
+                            />}
+                        <TrackPolymarketTradeButton
+                            mode={mode}
+                            source={{ assetId: position.assetId, label, partlyTracked: coverage === "some" }}
+                            alreadyTracked={coverage === "all"}
+                        />
+                    </div>}
                 </article>;
             })}
         </div> : <p className={styles.empty}>{empty}</p>}
