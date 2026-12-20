@@ -12,6 +12,8 @@
 .stats span { color: var(--dull); font-size: .8rem; }
 .stats strong { font-size: clamp(1.2rem, 3vw, 1.65rem); letter-spacing: -.03em; }
 .trades { margin-top: 1rem; }
+.botsSection { margin-bottom: 2.5rem; scroll-margin-top: 5.5rem; }
+.botGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); gap: .9rem; }
 .trackedSection { margin-top: 2.5rem; }
 .trackedSection .listHeading { align-items: flex-start; }
 .trackedSection .listHeading p { margin-top: .35rem; color: var(--dull); font-size: .85rem; }
@@ -46,6 +48,7 @@
 .trackControl { display: flex; align-items: flex-start; gap: .75rem; margin-top: 1rem; }
 .trackButton, .secondaryButton { min-height: 2.4rem; padding: .55rem .85rem; border: var(--border); border-radius: .65rem; background: var(--foreground); color: var(--background); cursor: pointer; font: inherit; font-size: .8rem; font-weight: 650; }
 .trackButton:disabled { cursor: wait; opacity: .6; }
+.cancelConfirm { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; font-size: .85rem; }
 .secondaryButton { background: var(--background); color: var(--foreground); }
 .trackedLabel { color: #287c45; }
 .trackForm { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .7rem; width: 100%; }

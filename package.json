@@ -10,7 +10,8 @@
     "bot:worker": "node --conditions=react-server --require ./src/bot/server-bootstrap.cjs --import tsx src/bot/cli.ts worker",
     "bot:start": "node --conditions=react-server --require ./src/bot/server-bootstrap.cjs --import tsx src/bot/cli.ts start",
     "bot:stop": "node --conditions=react-server --require ./src/bot/server-bootstrap.cjs --import tsx src/bot/cli.ts stop",
-    "test:bot": "node --conditions=react-server --require ./src/bot/server-bootstrap.cjs --import tsx --test src/bot/worker.test.ts src/bot/order-lock.test.ts src/bot/tracked-trade-bot.test.ts"
+    "test:bot": "node --conditions=react-server --require ./src/bot/server-bootstrap.cjs --import tsx --test src/bot/worker.test.ts src/bot/order-lock.test.ts src/bot/tracked-trade-bot.test.ts",
+    "test:orders": "node --import tsx --test src/lib/limit-order.test.ts"
   },
   "dependencies": {
     "@better-auth/drizzle-adapter": "^1.7.28",

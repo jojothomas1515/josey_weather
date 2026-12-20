@@ -4,12 +4,21 @@ import { useActionState, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { placePolymarketOrder, type PolymarketOrderActionState } from "@/actions/polymarket.actions";
+import { quoteLimitOrder, suggestLimitPriceCents } from "@/lib/limit-order";
 import publicClient from "@/services/polymarket";
+import type { LimitOrderExpiry } from "@/validators/polymarket.validator";
 import styles from "./Information.module.css";
 import modalStyles from "./TradeModal.module.css";
 
 type OutcomeName = "yes" | "no";
 type Outcome = { name: OutcomeName; label: string; tokenId: string | null; price: string | null };
+
+const expiryOptions: Array<{ value: LimitOrderExpiry; label: string }> = [
+    { value: "gtc", label: "None" },
+    { value: "1h", label: "1 hour" },
+    { value: "24h", label: "24 hours" },
+    { value: "7d", label: "7 days" },
+];
 
 const initialOrderState: PolymarketOrderActionState = { status: "idle", message: "" };
 
@@ -18,6 +27,8 @@ export function MarketTradeButtons({
     marketId,
     marketTitle,
     outcomes,
+    tickSize,
+    minimumOrderSize,
     hasApiCredentials,
     hasSignerKey,
 }: {
@@ -25,6 +36,8 @@ export function MarketTradeButtons({
     marketId: string;
     marketTitle: string;
     outcomes: Outcome[];
+    tickSize: number | null;
+    minimumOrderSize: number | null;
     hasApiCredentials: boolean;
     hasSignerKey: boolean;
 }) {
@@ -125,6 +138,8 @@ export function MarketTradeButtons({
                 ...selectedOutcome,
                 price: selectedOutcome.tokenId ? livePrices[selectedOutcome.tokenId] ?? selectedOutcome.price : selectedOutcome.price,
             }}
+            tickSize={tickSize}
+            minimumOrderSize={minimumOrderSize}
             needsSetup={needsSetup}
             onClose={() => setSelectedOutcome(null)}
         />}
@@ -142,6 +157,8 @@ function TradeModal({
     marketId,
     marketTitle,
     outcome,
+    tickSize,
+    minimumOrderSize,
     needsSetup,
     onClose,
 }: {
@@ -149,10 +166,15 @@ function TradeModal({
     marketId: string;
     marketTitle: string;
     outcome: Outcome;
+    tickSize: number | null;
+    minimumOrderSize: number | null;
     needsSetup: boolean;
     onClose: () => void;
 }) {
     const router = useRouter();
+    const [orderType, setOrderType] = useState<"market" | "limit">("market");
+    const [limitPrice, setLimitPrice] = useState("");
+    const [expiry, setExpiry] = useState<LimitOrderExpiry>("gtc");
     const [amountMode, setAmountMode] = useState<"usd" | "shares">("usd");
     const [amount, setAmount] = useState("");
     const [orderState, orderAction, pending] = useActionState(placePolymarketOrder, initialOrderState);
@@ -163,7 +185,16 @@ function TradeModal({
             ? Number.isFinite(price) ? amountValue * price : null
             : amountValue
         : null;
+    const isLimit = orderType === "limit";
+    const limitQuote = isLimit && limitPrice && amountValue > 0
+        ? quoteLimitOrder({ limitPriceCents: Number(limitPrice), amountMode, amount: amountValue, tickSize, minimumOrderSize })
+        : null;
     const setupRequired = needsSetup || orderState.status === "setup-required";
+
+    function chooseLimit() {
+        setOrderType("limit");
+        if (!limitPrice) setLimitPrice(suggestLimitPriceCents(price, tickSize));
+    }
 
     useEffect(() => {
         if (orderState.status === "success") router.refresh();
@@ -202,6 +233,37 @@ function TradeModal({
                 <input type="hidden" name="marketId" value={marketId} />
                 <input type="hidden" name="assetId" value={outcome.tokenId ?? ""} />
                 <input type="hidden" name="outcome" value={outcome.name} />
+                <input type="hidden" name="orderType" value={orderType} />
+                <div className={modalStyles.amountModes} role="group" aria-label="Order type">
+                    <button type="button" aria-pressed={!isLimit} className={isLimit ? "" : modalStyles.activeMode} onClick={() => setOrderType("market")}>Market</button>
+                    <button type="button" aria-pressed={isLimit} className={isLimit ? modalStyles.activeMode : ""} onClick={chooseLimit}>Limit</button>
+                </div>
+                {isLimit && <>
+                    <label htmlFor="trade-limit-price">Limit price (¢ per share)</label>
+                    <input
+                        id="trade-limit-price"
+                        name="limitPriceCents"
+                        type="number"
+                        min="0"
+                        max="100"
+                        step="any"
+                        inputMode="decimal"
+                        value={limitPrice}
+                        onChange={(event) => setLimitPrice(event.target.value)}
+                        required
+                    />
+                    <span className={modalStyles.fieldLabel} id="trade-expiry-label">Expires after</span>
+                    <input type="hidden" name="expiry" value={expiry} />
+                    <div className={`${modalStyles.amountModes} ${modalStyles.expiryModes}`} role="group" aria-labelledby="trade-expiry-label">
+                        {expiryOptions.map((option) => <button
+                            key={option.value}
+                            type="button"
+                            aria-pressed={expiry === option.value}
+                            className={expiry === option.value ? modalStyles.activeMode : ""}
+                            onClick={() => setExpiry(option.value)}
+                        >{option.label}</button>)}
+                    </div>
+                </>}
                 <div className={modalStyles.amountModes} role="group" aria-label="Order size unit">
                     <button type="button" aria-pressed={amountMode === "usd"} className={amountMode === "usd" ? modalStyles.activeMode : ""} onClick={() => setAmountMode("usd")}>USD amount</button>
                     <button type="button" aria-pressed={amountMode === "shares"} className={amountMode === "shares" ? modalStyles.activeMode : ""} onClick={() => setAmountMode("shares")}>Shares</button>
@@ -220,22 +282,41 @@ function TradeModal({
                     placeholder={amountMode === "usd" ? "10.00" : "10"}
                     required
                 />
-                <div className={modalStyles.estimate}>
-                    <span>Estimated order value</span>
-                    <strong>{estimatedUsd === null
-                        ? amountValue > 0 ? "Current quote unavailable" : "—"
-                        : "$" + estimatedUsd.toFixed(2)}</strong>
-                </div>
-                <p className={modalStyles.fokNote}>
-                    {estimatedUsd !== null
-                        ? estimatedUsd < 1
-                            ? "Marketable limit order · Fill or Kill with a one-cent price cap."
-                            : "Market order · Fill or Kill. The order fills fully at the available price or is canceled."
-                        : "Order type is based on the estimated USD order value."}
-                </p>
+                {isLimit ? <>
+                    <div className={modalStyles.estimate}>
+                        <span>Shares</span>
+                        <strong>{limitQuote?.ok ? limitQuote.shares.toLocaleString("en", { maximumFractionDigits: 2 }) : "—"}</strong>
+                    </div>
+                    <div className={modalStyles.estimate}>
+                        <span>Maximum cost, before fees</span>
+                        <strong>{limitQuote?.ok ? "$" + limitQuote.cost.toFixed(2) : "—"}</strong>
+                    </div>
+                    <div className={modalStyles.estimate}>
+                        <span>Payout if {outcome.label} wins</span>
+                        <strong>{limitQuote?.ok ? "$" + limitQuote.shares.toFixed(2) : "—"}</strong>
+                    </div>
+                    {limitQuote && !limitQuote.ok && <p className={modalStyles.error} role="alert">{limitQuote.message}</p>}
+                    <p className={modalStyles.fokNote}>
+                        At or above the current price, this may fill immediately. Unfilled shares stay open on the Trades page until they fill, {expiry === "gtc" ? "or you cancel" : "expire, or you cancel"}.
+                    </p>
+                </> : <>
+                    <div className={modalStyles.estimate}>
+                        <span>Estimated order value</span>
+                        <strong>{estimatedUsd === null
+                            ? amountValue > 0 ? "Current quote unavailable" : "—"
+                            : "$" + estimatedUsd.toFixed(2)}</strong>
+                    </div>
+                    <p className={modalStyles.fokNote}>
+                        {estimatedUsd !== null
+                            ? estimatedUsd < 1
+                                ? "Marketable limit order · Fill or Kill with a one-cent price cap."
+                                : "Market order · Fill or Kill. The order fills fully at the available price or is canceled."
+                            : "Order type is based on the estimated USD order value."}
+                    </p>
+                </>}
                 {orderState.message && <p className={orderState.status === "error" || setupRequired ? modalStyles.error : modalStyles.success} role={setupRequired || orderState.status === "error" ? "alert" : "status"}>{orderState.message}</p>}
-                <button className={modalStyles.submit} type="submit" disabled={pending || setupRequired || !amount || Number(amount) <= 0 || !outcome.tokenId}>
-                    {pending ? "Placing order…" : "Buy " + outcome.label}
+                <button className={modalStyles.submit} type="submit" disabled={pending || setupRequired || !amount || Number(amount) <= 0 || !outcome.tokenId || (isLimit && !limitQuote?.ok)}>
+                    {pending ? "Placing order…" : isLimit ? "Place limit order" : "Buy " + outcome.label}
                 </button>
             </form>
         </section>

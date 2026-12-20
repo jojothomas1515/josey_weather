@@ -31,6 +31,8 @@
 .profile_name { color: var(--foreground); font-size: .92rem; font-weight: 650; }
 .profile_email { margin-top: .2rem; color: var(--dull); font-size: .8rem; }
 .profile_menu button, .profile_menu a { border: 0; border-radius: .45rem; background: transparent; padding: .6rem .75rem; text-align: left; }
+.profile_menu form button { width: 100%; }
+.logout_error { padding: .2rem .75rem .5rem; font-size: .8rem; }
 .profile_menu button:hover, .profile_menu a:hover { background: var(--surface); }
 .profile[data-open-menu="open"] .profile_menu { opacity: 1; visibility: visible; transform: translateY(0); }
 @media (max-width: 600px) { .header { padding: .8rem 1rem; } .nav { margin-right: .55rem; } .balance { margin-right: .55rem; } .balance span { font-size: .62rem; } }

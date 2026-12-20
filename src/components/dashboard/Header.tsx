@@ -2,6 +2,8 @@
 import styles from "./Header.module.css";
 import {ProfileIcon} from "@/icons/ProfileIcon";
 import Link from "next/link";
+import {useActionState} from "react";
+import {logout} from "@/actions/auth.actions";
 
 
 export function Header({name, email, polymarketBalance, balanceStatus}: {
@@ -10,6 +12,8 @@ export function Header({name, email, polymarketBalance, balanceStatus}: {
     polymarketBalance: string | null;
     balanceStatus: "ready" | "not-configured" | "signer-required" | "unavailable";
 }) {
+    const [logoutState, logoutAction, logoutPending] = useActionState(logout, {error: null});
+
     return <header className={styles.header}>
         <div className={styles.logo}>
             <Link href="/dashboard" aria-label="Joey dashboard home"><h1>JOEY</h1></Link>
@@ -42,8 +46,10 @@ export function Header({name, email, polymarketBalance, balanceStatus}: {
                     <p className={styles.profile_email} title={email}>{email}</p>
                 </div>
                 <Link href="/dashboard/settings">Settings</Link>
-                <button>Logout
-                </button>
+                <form action={logoutAction}>
+                    <button type="submit" disabled={logoutPending}>{logoutPending ? "Logging out…" : "Logout"}</button>
+                    {logoutState.error && <p className={styles.logout_error} role="alert">{logoutState.error}</p>}
+                </form>
             </div>
         </div>
     </header>
