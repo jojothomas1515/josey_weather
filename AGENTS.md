@@ -20,4 +20,5 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Preserve strict TypeScript settings. Prefer explicit types for component props, action results, and external data over `any`.
 - components should be in the src/components directory
 - all zod schema should be in src/validators directory
+- Always commit after you make a change, once the relevant checks have run. Do not push unless the user asks.
 
