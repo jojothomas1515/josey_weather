@@ -50,6 +50,8 @@ async function EventInformation({ params }: { params: Promise<{ slug: string }> 
                             tokenId: market.outcomes[name].tokenId,
                             price: market.outcomes[name].price,
                         }))}
+                        tickSize={market.trading.minimumTickSize ?? null}
+                        minimumOrderSize={market.trading.minimumOrderSize == null ? null : Number(market.trading.minimumOrderSize)}
                         hasApiCredentials={credentialStatus.hasApiCredentials}
                         hasSignerKey={credentialStatus.hasSignerKey}
                     />

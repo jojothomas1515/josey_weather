@@ -233,6 +233,30 @@ export class PolyMarketSecure {
         return { orders, limitReached };
     }
 
+    /** Places a resting buy. Without an expiration it stays open until it fills or is cancelled. */
+    async placeLimitBuyOrder(
+        privateKey: string,
+        order: { assetId: string; price: number; shares: number; expiration?: number },
+    ): Promise<OrderResponse> {
+        const client = await this.connect(privateKey);
+        return client.placeLimitOrder({
+            assetId: order.assetId,
+            price: order.price,
+            size: order.shares,
+            side: OrderSide.BUY,
+            ...(order.expiration === undefined ? {} : { expiration: order.expiration }),
+        });
+    }
+
+    /** Returns whether Polymarket confirmed that this order was cancelled. */
+    async cancelOrder(privateKey: string, orderId: string): Promise<boolean> {
+        const client = await this.connect(privateKey);
+        const result = client.account.walletType === WalletType.DEPOSIT_WALLET
+            ? await client.cancelWalletOrders({ orderIds: [orderId] })
+            : await client.cancelOrder({ orderId });
+        return result.canceled.some((canceledId) => canceledId === orderId);
+    }
+
     async placeMarketOrder(privateKey: string, assetId: string, amount: number): Promise<OrderResponse> {
         const client = await this.connect(privateKey);
         return client.placeMarketOrder({

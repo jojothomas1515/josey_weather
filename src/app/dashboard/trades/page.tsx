@@ -4,6 +4,7 @@ import { getActivePolymarketOrdersForUser, getRecentFilledBuyOrdersForUser } fro
 import { getCurrentSession } from "@/lib/get-current-session";
 import { getTrackedTradesForUser } from "@/lib/tracked-trades";
 import publicClient from "@/services/polymarket";
+import CancelOrderButton from "@/components/dashboard/trades/CancelOrderButton";
 import TrackPolymarketTradeButton from "@/components/dashboard/trades/TrackPolymarketTradeButton";
 import TrackedTradesSection from "@/components/dashboard/trades/TrackedTradesSection";
 import styles from "./Trades.module.css";
@@ -159,6 +160,8 @@ export default async function TradesPage() {
                             <div><span>Remaining</span><strong>{formatNumber(remaining)} shares</strong></div>
                             <div><span>Order type</span><strong>{order.orderType}</strong></div>
                         </div>
+
+                        <CancelOrderButton orderId={order.id} orderLabel={`${order.outcome} on ${title}`} />
 
                         <footer className={styles.tradeFooter}>
                             <span>Placed {formatDate(order.createdAt)}</span>
