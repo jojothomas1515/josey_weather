@@ -1,5 +1,6 @@
 import MarketTitle from "@/components/dashboard/trades/MarketTitle";
 import Link from "next/link";
+import StopTrackingButton from "@/components/dashboard/trades/StopTrackingButton";
 import { tradesUrl, type TradesTab } from "@/lib/trades-url";
 import styles from "@/app/dashboard/trades/Trades.module.css";
 
@@ -52,7 +53,7 @@ export default function TrackedTradesSection({ trades: allTrades, mode, tab }: {
         <div className={styles.listHeading}>
             <div>
                 <h2 id="tracked-heading">{isHistory ? "Closed targets" : mode === "paper" ? "Tracked paper trades" : "Tracked trades"}</h2>
-                <p>{isHistory ? "Tracked trades the bot has sold." : mode === "paper"
+                <p>{isHistory ? "Tracked trades that have been sold or settled." : mode === "paper"
                     ? "Take-profit targets for the bot to sell on paper."
                     : "Polymarket order details and take-profit settings saved to your account."}</p>
             </div>
@@ -77,6 +78,7 @@ export default function TrackedTradesSection({ trades: allTrades, mode, tab }: {
                         <div><span>Take-profit target</span><strong>{price(target)}</strong></div>
                         <div><span>Entry order</span><strong title={trade.orderId}>{trade.orderId.slice(0, 12)}…</strong></div>
                     </div>
+                    {trade.status === "tracking" && <StopTrackingButton tradeId={trade.id} tradeLabel={trade.marketTitle} mode={mode} />}
                     <footer className={styles.tradeFooter}>
                         <span>Tracking since {date(trade.createdAt)}</span>
                         {trade.closedAt && <span>Closed {date(trade.closedAt)}</span>}

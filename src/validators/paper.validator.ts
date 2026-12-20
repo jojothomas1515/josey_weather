@@ -10,6 +10,10 @@ export const PlacePaperOrderSchema = z.object({
         .refine((value) => Number(value) > 0, "Enter an amount greater than zero."),
 });
 
+export const ExitPaperPositionSchema = z.object({
+    assetId: z.string().trim().min(1, "Choose a position to exit."),
+});
+
 export const PaperOrderIdSchema = z.uuid();
 
 export const ResetPaperAccountSchema = z.object({

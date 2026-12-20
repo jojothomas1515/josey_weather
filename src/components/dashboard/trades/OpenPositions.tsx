@@ -1,7 +1,9 @@
 'use client';
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { formatUsd } from "@/lib/format-usd";
+import ExitLivePosition from "@/components/dashboard/trades/ExitLivePosition";
+import ExitPaperPosition from "@/components/dashboard/trades/ExitPaperPosition";
 import { useLivePrices } from "@/components/dashboard/trades/LivePrices";
 import MarketTitle from "@/components/dashboard/trades/MarketTitle";
 import styles from "@/app/dashboard/trades/Trades.module.css";
@@ -21,12 +23,15 @@ export type OpenPosition = {
     resolved?: boolean;
 };
 
-export default function OpenPositions({ heading, positions, empty }: {
+export default function OpenPositions({ mode, heading, positions, empty }: {
+    mode: "live" | "paper";
     heading: string;
     positions: OpenPosition[];
     empty: ReactNode;
 }) {
     const { prices, connected } = useLivePrices();
+    // Kept here because a sold position's own card disappears.
+    const [soldMessage, setSoldMessage] = useState("");
 
     return <section className={`${styles.trades} ${styles.positionsSection}`} aria-labelledby="positions-heading">
         <div className={styles.listHeading}>
@@ -36,6 +41,7 @@ export default function OpenPositions({ heading, positions, empty }: {
                 {positions.length} {positions.length === 1 ? "position" : "positions"}
             </span>
         </div>
+        <p className={styles.soldMessage} role="status">{soldMessage}</p>
         {positions.length ? <div className={styles.list}>
             {positions.map((position) => {
                 const price = position.resolved ? position.price : prices[position.assetId] ?? position.price;
@@ -60,6 +66,14 @@ export default function OpenPositions({ heading, positions, empty }: {
                         <div><span>Value</span><strong>{value === null ? "—" : formatUsd(value)}</strong></div>
                         <div><span>Unrealized profit</span><strong>{value === null ? "—" : formatUsd(value - cost)}</strong></div>
                     </div>
+                    {mode === "paper"
+                        ? <ExitPaperPosition assetId={position.assetId} label={`${position.outcome} on ${position.title}`} onSold={setSoldMessage} />
+                        : !position.resolved && <ExitLivePosition
+                            assetId={position.assetId}
+                            label={`${position.outcome} on ${position.title}`}
+                            held={Number(position.shares)}
+                            onSold={setSoldMessage}
+                        />}
                 </article>;
             })}
         </div> : <p className={styles.empty}>{empty}</p>}

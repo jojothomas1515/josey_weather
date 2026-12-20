@@ -6,12 +6,36 @@ import db from "@/lib/drizzle";
 import { getCurrentSession } from "@/lib/get-current-session";
 import { trackedTrades } from "@/db/schema/tracked-trades";
 import { getPolymarketClientForUser } from "@/lib/polymarket-account";
-import { TrackPolymarketTradeSchema } from "@/validators/tracked-trade.validator";
+import { stopTrackingTrade } from "@/lib/tracked-trades";
+import { StopTrackingTradeSchema, TrackPolymarketTradeSchema } from "@/validators/tracked-trade.validator";
 
 export type TrackPolymarketTradeActionState = {
     status: "idle" | "success" | "error" | "setup-required";
     message: string;
 };
+
+export async function stopTrackingPolymarketTrade(
+    _previousState: TrackPolymarketTradeActionState,
+    formData: FormData,
+): Promise<TrackPolymarketTradeActionState> {
+    const userId = (await getCurrentSession())?.user.id;
+    if (!userId) return { status: "error", message: "Sign in again to stop tracking this trade." };
+
+    const parsed = StopTrackingTradeSchema.safeParse({ tradeId: formData.get("tradeId") });
+    if (!parsed.success) {
+        return { status: "error", message: parsed.error.issues[0]?.message ?? "Choose a tracked trade to stop." };
+    }
+
+    try {
+        const stopped = await stopTrackingTrade(userId, parsed.data.tradeId);
+        revalidatePath("/dashboard/trades");
+        return stopped
+            ? { status: "success", message: "Stopped tracking. You still hold the shares." }
+            : { status: "error", message: "This trade is already being sold or is no longer tracked." };
+    } catch {
+        return { status: "error", message: "Could not stop tracking this trade. Try again." };
+    }
+}
 
 export async function trackPolymarketTrade(
     _previousState: TrackPolymarketTradeActionState,

@@ -14,11 +14,13 @@ import {
 } from "@/lib/polymarket-credentials-crypto";
 import {
     CancelPolymarketOrderSchema,
+    ExitLivePositionSchema,
     PlacePolymarketOrderSchema,
     SavePolymarketCredentialsSchema,
     type LimitOrderExpiry,
 } from "@/validators/polymarket.validator";
-import { quoteLimitOrder } from "@/lib/limit-order";
+import { checkPriceCents, quoteLimitOrder } from "@/lib/limit-order";
+import { sellLivePosition } from "@/lib/live-exit";
 import { getPolymarketClientForUser } from "@/lib/polymarket-account";
 import { revalidatePath } from "next/cache";
 
@@ -232,6 +234,53 @@ export async function placePolymarketOrder(
         }
         return { status: "error", message: "Could not place this order. The market may have changed or the balance may be insufficient." };
     }
+}
+
+export type ExitLivePositionActionState = {
+    /** "uncertain" means the shares may have been sold, so trying again is not safe yet. */
+    status: "idle" | "success" | "error" | "uncertain";
+    message: string;
+};
+
+export async function exitLivePosition(
+    _previousState: ExitLivePositionActionState,
+    formData: FormData,
+): Promise<ExitLivePositionActionState> {
+    const userId = (await getCurrentSession())?.user.id;
+    if (!userId) return { status: "error", message: "Sign in again before exiting a position." };
+
+    const parsed = ExitLivePositionSchema.safeParse({
+        assetId: formData.get("assetId"),
+        minPriceCents: formData.get("minPriceCents"),
+    });
+    if (!parsed.success) {
+        return { status: "error", message: parsed.error.issues[0]?.message ?? "Enter a valid minimum price." };
+    }
+
+    let account: Awaited<ReturnType<typeof getPolymarketClientForUser>>;
+    let book: Awaited<ReturnType<typeof publicClient.getOrderBook>>;
+    try {
+        [account, book] = await Promise.all([
+            getPolymarketClientForUser(userId),
+            publicClient.getOrderBook(parsed.data.assetId),
+        ]);
+    } catch {
+        return { status: "error", message: "Could not read this market, so nothing was sold. Try again." };
+    }
+    if (account.status !== "ready") {
+        return { status: "error", message: "Connect Polymarket with a signing key in Settings first." };
+    }
+    const minimum = checkPriceCents(parsed.data.minPriceCents, Number(book.tickSize), "minimum price");
+    if (!minimum.ok) return { status: "error", message: minimum.message };
+
+    const result = await sellLivePosition(account, {
+        userId,
+        assetId: parsed.data.assetId,
+        conditionId: book.conditionId,
+        minPrice: minimum.price,
+    });
+    revalidatePath("/dashboard", "layout");
+    return result;
 }
 
 export async function cancelPolymarketOrder(

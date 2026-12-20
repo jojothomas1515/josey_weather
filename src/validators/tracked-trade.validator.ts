@@ -15,4 +15,8 @@ export const TrackPolymarketTradeSchema = z.discriminatedUnion("exitProfitMode",
     }),
 ]);
 
+export const StopTrackingTradeSchema = z.object({
+    tradeId: z.uuid("Choose a tracked trade to stop."),
+});
+
 export type TrackPolymarketTradeInput = z.infer<typeof TrackPolymarketTradeSchema>;

@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { Market } from "@polymarket/client";
 import db from "@/lib/drizzle";
 import { formatUsd } from "@/lib/format-usd";
-import { getPaperOverview } from "@/lib/paper-account";
+import { getPaperOverview, isBotSale } from "@/lib/paper-account";
 import type { TradesTab } from "@/lib/trades-url";
 import publicClient from "@/services/polymarket";
 import { LivePricesProvider } from "@/components/dashboard/trades/LivePrices";
@@ -15,7 +15,7 @@ import TrackPolymarketTradeButton from "@/components/dashboard/trades/TrackPolym
 import TrackedTradesSection from "@/components/dashboard/trades/TrackedTradesSection";
 import styles from "@/app/dashboard/trades/Trades.module.css";
 
-const sideLabels = { buy: "Buy", sell: "Bot sell", settlement: "Settled" } as const;
+const sideLabels = { buy: "Buy", sell: "Exit", settlement: "Settled" } as const;
 
 const cents = (value: number) => `${(value * 100).toFixed(2)}¢`;
 const shares = (value: string) => Number(value).toLocaleString("en", { maximumFractionDigits: 2 });
@@ -97,7 +97,7 @@ export default async function PaperTradesView({ userId, tab, bots }: { userId: s
                                 <span className={outcomeClass(order.outcome)}>{order.outcome}</span>
                                 <div><MarketTitle title={title} eventSlug={eventSlug} /><p>{eventTitle}</p></div>
                             </div>
-                            <span className={styles.status}><span />{sideLabels[order.side]}</span>
+                            <span className={styles.status}><span />{isBotSale(order) ? "Bot sell" : sideLabels[order.side]}</span>
                         </div>
                         <div className={styles.orderDetails}>
                             <div><span>Shares</span><strong>{shares(order.shares)}</strong></div>
@@ -112,7 +112,7 @@ export default async function PaperTradesView({ userId, tab, bots }: { userId: s
                         <footer className={styles.tradeFooter}><span>{date(order.createdAt)}</span></footer>
                     </article>;
                 })}
-            </div> : <p className={styles.empty}>Your paper buys, bot sells and settlements will appear here.</p>}
+            </div> : <p className={styles.empty}>Your paper buys, sells and settlements will appear here.</p>}
         </section>
         {targets}
     </>;
@@ -123,6 +123,7 @@ export default async function PaperTradesView({ userId, tab, bots }: { userId: s
         {bots}
 
         <OpenPositions
+            mode="paper"
             heading="Paper positions"
             positions={openPositions}
             empty={<>No paper positions yet. <Link href="/dashboard">Open an event</Link>, choose an outcome and select Paper.</>}
@@ -131,7 +132,8 @@ export default async function PaperTradesView({ userId, tab, bots }: { userId: s
         {targets}
 
         <p className={styles.paperLimits}>
-            Paper orders fill against the real order book and include Polymarket&apos;s taker fees. They do not use up real
+            Paper buys and bot sells fill against the real order book, and Exit sells at the current market price. All include
+            Polymarket&apos;s taker fees. They do not use up real
             liquidity, and matching delays and fee rebates are not simulated, so live results can be worse.
         </p>
         <ResetPaperAccount startingBalance={overview.startingBalance} />

@@ -85,3 +85,16 @@
 .empty a { color: var(--foreground); font-weight: 600; text-underline-offset: 3px; }
 .paperTrack { display: flex; margin-top: 1rem; }
 .paperTrack .trackControl { margin-top: 0; }
+.soldMessage { padding: .7rem .9rem; border-radius: .7rem; background: var(--surface-green); font-size: .85rem; line-height: 1.45; }
+.soldMessage:empty { display: none; }
+.soldMessage:not(:empty) { margin-bottom: 1rem; }
+.exitFacts { display: grid; gap: .45rem; margin: 1.1rem 0; padding: .8rem .9rem; border-radius: .7rem; background: var(--surface); font-size: .85rem; }
+.exitFacts > div { display: flex; justify-content: space-between; gap: .75rem; }
+.exitFacts dt { color: var(--dull); }
+.exitFacts dd { margin: 0; font-weight: 650; font-variant-numeric: tabular-nums; }
+.exitChoice { display: grid; gap: .6rem; padding-top: 1rem; border-top: var(--border); }
+.exitChoice + .exitChoice { margin-top: 1rem; }
+.exitChoice label { display: grid; gap: .35rem; font-size: .82rem; font-weight: 600; }
+.exitChoice input[type="number"] { width: 100%; min-height: 2.8rem; padding: .45rem .7rem; border: var(--border); border-radius: .55rem; background: var(--background); color: var(--foreground); font: inherit; font-variant-numeric: tabular-nums; }
+.exitHint { color: var(--dull); font-size: .8rem; line-height: 1.5; }
+.exitHint button { padding: 0; border: 0; background: none; color: var(--foreground); font: inherit; font-weight: 650; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }

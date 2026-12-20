@@ -1,10 +1,12 @@
 import "server-only";
 
+import { randomUUID } from "node:crypto";
 import { and, desc, eq, sql } from "drizzle-orm";
 import type db from "@/lib/drizzle";
 import { paperAccounts, paperOrders, paperPositions, paperTrackedTrades } from "@/db/schema/paper";
 import {
     averagePrice,
+    fillAtPrice,
     fromMicro,
     simulateSell,
     toMicro,
@@ -196,9 +198,29 @@ export async function trackPaperOrder(
     });
 }
 
+/** Removes a target without selling. Returns false if it was already sold or removed. */
+export async function stopTrackingPaperTrade(database: PaperDatabase, userId: string, tradeId: string): Promise<boolean> {
+    // Takes the same account lock as a sale, so a target is either sold or removed, never both.
+    return withLockedAccount(database, userId, async (tx) => {
+        const removed = await tx.delete(paperTrackedTrades).where(and(
+            eq(paperTrackedTrades.id, tradeId),
+            eq(paperTrackedTrades.userId, userId),
+            eq(paperTrackedTrades.status, "tracking"),
+        )).returning({ id: paperTrackedTrades.id });
+        return removed.length > 0;
+    });
+}
+
 export async function listTrackingPaperTrades(database: PaperDatabase, userId: string): Promise<PaperTrackedTrade[]> {
     return database.select().from(paperTrackedTrades)
         .where(and(eq(paperTrackedTrades.userId, userId), eq(paperTrackedTrades.status, "tracking")));
+}
+
+const BOT_EXIT_PREFIX = "exit:";
+
+/** Tells a sale the bot made apart from one made with the Exit button. */
+export function isBotSale(order: Pick<PaperOrder, "side" | "requestId">): boolean {
+    return order.side === "sell" && order.requestId.startsWith(BOT_EXIT_PREFIX);
 }
 
 async function markClosed(tx: PaperTransaction, tradeId: string, exitOrderId: string) {
@@ -236,13 +258,45 @@ export async function closePaperTrade(database: PaperDatabase, input: {
         if (!fill) return "not-filled";
 
         const order = await closeShares(tx, account, position, {
-            requestId: `exit:${trade.id}`,
+            requestId: `${BOT_EXIT_PREFIX}${trade.id}`,
             side: "sell",
             fill,
             fees: input.fees,
         });
         await markClosed(tx, trade.id, order.id);
         return "closed";
+    });
+}
+
+/** Ends every target still watching this outcome. */
+async function closeTargets(tx: PaperTransaction, userId: string, assetId: string, exitOrderId: string) {
+    const openTrades = await tx.select({ id: paperTrackedTrades.id }).from(paperTrackedTrades).where(and(
+        eq(paperTrackedTrades.userId, userId),
+        eq(paperTrackedTrades.assetId, assetId),
+        eq(paperTrackedTrades.status, "tracking"),
+    ));
+    for (const trade of openTrades) await markClosed(tx, trade.id, exitOrderId);
+}
+
+/** Sells a whole position at `price` and ends its targets. Returns null if it is no longer held or cannot be priced. */
+export async function exitPaperPosition(database: PaperDatabase, input: {
+    userId: string;
+    assetId: string;
+    price: number;
+    fees: FeeTerms;
+}): Promise<PaperOrder | null> {
+    return withLockedAccount(database, input.userId, async (tx, account) => {
+        const position = await getPosition(tx, input.userId, input.assetId);
+        const fill = position && fillAtPrice({ shares: micro(position.shares), price: input.price, fees: input.fees });
+        if (!position || !fill) return null;
+        const order = await closeShares(tx, account, position, {
+            requestId: `manual:${randomUUID()}`,
+            side: "sell",
+            fill,
+            fees: input.fees,
+        });
+        await closeTargets(tx, input.userId, input.assetId, order.id);
+        return order;
     });
 }
 
@@ -270,12 +324,7 @@ export async function settlePaperPositions(
                 fill: { shares, value, fee: BigInt(0) },
                 fees: { rate: "0", exponent: 1 },
             });
-            const openTrades = await tx.select({ id: paperTrackedTrades.id }).from(paperTrackedTrades).where(and(
-                eq(paperTrackedTrades.userId, userId),
-                eq(paperTrackedTrades.assetId, position.assetId),
-                eq(paperTrackedTrades.status, "tracking"),
-            ));
-            for (const trade of openTrades) await markClosed(tx, trade.id, order.id);
+            await closeTargets(tx, userId, position.assetId, order.id);
             account = { ...account, cashBalance: fromMicro(micro(account.cashBalance) + value) };
             settled += 1;
         }

@@ -5,11 +5,14 @@ import type { Market } from "@polymarket/client";
 import { paperOrders } from "@/db/schema/paper";
 import {
     closePaperTrade,
+    exitPaperPosition,
     getPaperOverview,
+    isBotSale,
     listTrackingPaperTrades,
     recordPaperBuy,
     resetPaperAccount,
     settlePaperPositions,
+    stopTrackingPaperTrade,
     trackPaperOrder,
     type PaperDatabase,
 } from "@/lib/paper-account";
@@ -201,4 +204,70 @@ test("the migration keeps existing bots live and starts new ones in paper", asyn
         { user_id: "new", mode: "paper", desired_state: "stopped" },
         { user_id: "old", mode: "live", desired_state: "running" },
     ]);
+});
+
+const exit = (database: PaperDatabase, price = 0.405) =>
+    exitPaperPosition(database, { userId: "ann", assetId: market.assetId, price, fees });
+
+test("exiting sells the whole position at the market price and ends every target on it", async () => {
+    const { database } = await setup();
+    await buyAndTrack(database, "a");
+    await buyAndTrack(database, "b");
+    const order = await exit(database);
+    // 200 shares at 40.5¢, less 200 × 0.01 × 0.405 × 0.595.
+    assert.equal(Number(order?.shares), 200);
+    assert.equal(Number(order?.value), 81);
+    assert.equal(Number(order?.fee), 0.48195);
+    assert.equal(Number(order?.averagePrice), 0.405);
+    const overview = await assertCashMatchesHistory(database);
+    assert.equal(Number(overview.cash), 1020.09805);
+    assert.equal(Number(overview.realizedProfit), 20.09805);
+    assert.equal(overview.positions.length, 0);
+    assert.deepEqual(overview.trackedTrades.map((trade) => [trade.status, trade.exitOrderId]), [["closed", order?.id], ["closed", order?.id]]);
+    assert.equal(isBotSale(order!), false);
+});
+
+test("clicking exit twice sells once", async () => {
+    const { database } = await setup();
+    await buyAndTrack(database, "a");
+    const orders = await Promise.all([exit(database), exit(database)]);
+    assert.equal(orders.filter(Boolean).length, 1);
+    assert.equal((await assertCashMatchesHistory(database)).orders.length, 2);
+});
+
+test("an exit racing the bot sells once", async () => {
+    const { database } = await setup();
+    const trade = await buyAndTrack(database, "a");
+    const [order, bot] = await Promise.all([
+        exit(database),
+        closePaperTrade(database, { userId: "ann", tradeId: trade.id, minimumPrice: 0.33, bids, fees }),
+    ]);
+    assert.equal(Number(order !== null) + Number(bot === "closed"), 1);
+    const overview = await assertCashMatchesHistory(database);
+    assert.equal(overview.orders.filter((item) => item.side === "sell").length, 1);
+    assert.equal(overview.trackedTrades[0].status, "closed");
+    assert.equal(isBotSale(overview.orders.find((item) => item.side === "sell")!), bot === "closed");
+});
+
+test("an exit without a usable price sells nothing", async () => {
+    const { database } = await setup();
+    await buyAndTrack(database, "a");
+    for (const price of [0, 1, Number.NaN]) assert.equal(await exit(database, price), null);
+    const overview = await assertCashMatchesHistory(database);
+    assert.equal(overview.positions.length, 1);
+    assert.equal(overview.trackedTrades[0].status, "tracking");
+});
+
+test("stopping tracking keeps the shares, and the buy can be tracked again", async () => {
+    const { database, addUser } = await setup();
+    await addUser("bob");
+    const trade = await buyAndTrack(database, "a");
+    assert.equal(await stopTrackingPaperTrade(database, "bob", trade.id), false);
+    assert.equal(await stopTrackingPaperTrade(database, "ann", trade.id), true);
+    assert.equal(await stopTrackingPaperTrade(database, "ann", trade.id), false);
+    assert.equal(await closePaperTrade(database, { userId: "ann", tradeId: trade.id, minimumPrice: 0.33, bids, fees }), "gone");
+    const overview = await assertCashMatchesHistory(database);
+    assert.equal(overview.positions.length, 1);
+    assert.equal(overview.trackedTrades.length, 0);
+    assert.equal(await trackPaperOrder(database, "ann", trade.entryOrderId, target), "tracked");
 });

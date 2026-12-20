@@ -165,6 +165,7 @@ export default async function LiveTradesView({ userId, tab, bots }: { userId: st
 
         <LivePricesProvider assetIds={openPositions.filter((position) => !position.resolved).map((position) => position.assetId)}>
             <OpenPositions
+                mode="live"
                 heading="Open positions"
                 positions={openPositions}
                 empty={positions === null

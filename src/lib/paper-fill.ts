@@ -163,6 +163,20 @@ export function simulateSell(input: {
     return null;
 }
 
+/** Sells all `shares` at one price, however many buyers there are. Returns null for a price outside 0 to 1. */
+export function fillAtPrice(input: { shares: bigint; price: number; fees: FeeTerms }): SimulatedFill | null {
+    if (input.shares <= ZERO || !Number.isFinite(input.price) || input.price <= 0 || input.price >= 1) return null;
+    // Midpoints can fall between two ticks, so the value keeps more decimals than the fee's price.
+    const price = toMicro(input.price.toFixed(MICRO_DECIMALS));
+    const feePrice = BigInt(Math.round(input.price * Number(PRICE_SCALE)));
+    if (!price) return null;
+    return {
+        shares: input.shares,
+        value: input.shares * price / BigInt(1_000_000),
+        fee: calculateTakerFee(input.shares, feePrice, input.fees),
+    };
+}
+
 /** The highest bid in dollars, or null for an empty book. */
 export function bestBid(bids: readonly BookLevel[]): number | null {
     const levels = parseLevels(bids).sort(byPrice);
