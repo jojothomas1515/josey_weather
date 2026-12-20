@@ -6,6 +6,7 @@ import { runBotWorker } from "@/bot/worker";
 type RuntimeRow = {
     userId: string;
     botType: string;
+    mode: "paper" | "live";
     desiredState: "running" | "stopped";
     leaseOwner: string | null;
     leaseExpiresAt: number;
@@ -21,7 +22,7 @@ class MemoryRuntimeStore implements BotWorkerRuntimeStore {
     }
 
     add(userId: string, botType: string, desiredState: RuntimeRow["desiredState"] = "running") {
-        const row = { userId, botType, desiredState, leaseOwner: null, leaseExpiresAt: 0, lastError: null };
+        const row: RuntimeRow = { userId, botType, mode: "live", desiredState, leaseOwner: null, leaseExpiresAt: 0, lastError: null };
         this.rows.set(this.key(userId, botType), row);
         return row;
     }
@@ -39,17 +40,17 @@ class MemoryRuntimeStore implements BotWorkerRuntimeStore {
 
     async claimBotLease(userId: string, botType: string, workerId: string) {
         const row = this.rows.get(this.key(userId, botType));
-        if (!row || row.desiredState !== "running") return false;
-        if (row.leaseOwner && row.leaseOwner !== workerId && row.leaseExpiresAt > Date.now()) return false;
+        if (!row || row.desiredState !== "running") return null;
+        if (row.leaseOwner && row.leaseOwner !== workerId && row.leaseExpiresAt > Date.now()) return null;
         row.leaseOwner = workerId;
         row.leaseExpiresAt = Date.now() + this.leaseMs;
         row.lastError = null;
-        return true;
+        return row.mode;
     }
 
-    async renewBotLease(userId: string, botType: string, workerId: string) {
+    async renewBotLease(userId: string, botType: string, workerId: string, mode: RuntimeRow["mode"]) {
         const row = this.rows.get(this.key(userId, botType));
-        if (!row || row.leaseOwner !== workerId || row.desiredState !== "running" || row.leaseExpiresAt <= Date.now()) return false;
+        if (!row || row.leaseOwner !== workerId || row.mode !== mode || row.desiredState !== "running" || row.leaseExpiresAt <= Date.now()) return false;
         row.leaseExpiresAt = Date.now() + this.leaseMs;
         return true;
     }

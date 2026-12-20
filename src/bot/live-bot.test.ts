@@ -1,0 +1,181 @@
+import "@/test/test-env";
+import assert from "node:assert/strict";
+import { afterEach, before, beforeEach, test } from "node:test";
+import type { PGlite } from "@electric-sql/pglite";
+import { startTrackedTradeBot, type TrackedTradeBotHandle } from "@/bot/tracked-trade-bot";
+import { encryptPolymarketCredential } from "@/lib/polymarket-credentials-crypto";
+import { PolyMarketSecure } from "@/services/polymarket-secure";
+import { captureReports, fakeMarketPrices, useTestDatabase } from "@/test/bot-fakes";
+import { createTestDatabase } from "@/test/test-database";
+
+// Records what live selling does, with a fake Polymarket account. Nothing here can reach the real one.
+type SellCall = { assetId: string; shares: number; minimumPrice: number };
+
+let client: PGlite;
+let prices: ReturnType<typeof fakeMarketPrices>;
+let reports: ReturnType<typeof captureReports>;
+let handle: TrackedTradeBotHandle | undefined;
+let sells: SellCall[];
+let heldShares: number;
+let sellResponse: () => unknown;
+let exitOrder: unknown;
+
+before(async () => {
+    const context = await createTestDatabase();
+    client = context.client;
+    useTestDatabase(context.database);
+    Object.assign(PolyMarketSecure.prototype, {
+        connect: async () => ({}),
+        getCurrentPositionSize: async () => heldShares,
+        fetchOrder: async () => exitOrder,
+        placeMarketSellOrder: async (_key: string, assetId: string, shares: number, minimumPrice: number) => {
+            sells.push({ assetId, shares, minimumPrice });
+            return sellResponse();
+        },
+    });
+});
+
+beforeEach(async () => {
+    await client.exec(`TRUNCATE "user" CASCADE; INSERT INTO "user" (id, name, email) VALUES ('ann', 'ann', 'ann@example.com')`);
+    const secret = encryptPolymarketCredential("test-only");
+    await client.query(
+        `INSERT INTO polymarket_credentials (user_id, api_key, secret, passphrase, private_key) VALUES ('ann', $1, $1, $1, $1)`,
+        [secret],
+    );
+    sells = [];
+    heldShares = 100;
+    sellResponse = () => ({ ok: true, status: "matched", orderId: "exit-1" });
+    exitOrder = undefined;
+    prices = fakeMarketPrices();
+    reports = captureReports();
+});
+
+afterEach(async () => {
+    await handle?.stop();
+    handle = undefined;
+    reports.restore();
+});
+
+async function addTrade(status = "tracking", exitOrderId: string | null = null) {
+    await client.query(
+        `INSERT INTO tracked_trades (user_id, order_id, condition_id, asset_id, entry_price_per_share, entry_shares,
+            exit_profit_mode, target_profit_price_per_share, status, exit_order_id)
+         VALUES ('ann', 'entry-1', 'condition', 'asset', 0.40, 50, 'price_per_share', 0.44, $1, $2)`,
+        [status, exitOrderId],
+    );
+}
+
+async function trade() {
+    const { rows } = await client.query<{ status: string; exit_order_id: string | null; closed: boolean }>(
+        `SELECT status, exit_order_id, closed_at IS NOT NULL AS closed FROM tracked_trades`,
+    );
+    return rows[0];
+}
+
+async function orderLocks() {
+    return (await client.query("SELECT * FROM bot_order_locks")).rows.length;
+}
+
+const start = async () => {
+    handle = await startTrackedTradeBot("ann", "live");
+};
+
+test("a filled sell closes the trade at its target and releases the order lock", async () => {
+    await addTrade();
+    await start();
+    await prices.bid("asset", "0.45");
+    await reports.waitFor(/closed after its take-profit order filled/);
+    assert.deepEqual(sells, [{ assetId: "asset", shares: 50, minimumPrice: 0.44 }]);
+    assert.deepEqual(await trade(), { status: "closed", exit_order_id: "exit-1", closed: true });
+    assert.equal(await orderLocks(), 0);
+});
+
+test("it never sells more shares than are held", async () => {
+    heldShares = 20;
+    await addTrade();
+    await start();
+    await prices.bid("asset", "0.44");
+    await reports.waitFor(/closed after its take-profit order filled/);
+    assert.equal(sells[0].shares, 20);
+});
+
+test("a price below the target does nothing", async () => {
+    await addTrade();
+    await start();
+    await prices.bid("asset", "0.4399");
+    await handle?.stop();
+    assert.equal(sells.length, 0);
+    assert.equal((await trade()).status, "tracking");
+});
+
+test("a rejected sell stays open and is retried on a later price", async () => {
+    sellResponse = () => ({ ok: false, code: "fok_not_filled", message: "no" });
+    await addTrade();
+    await start();
+    await prices.bid("asset", "0.45");
+    await reports.waitFor(/was rejected \(fok_not_filled\)/);
+    assert.deepEqual(await trade(), { status: "tracking", exit_order_id: null, closed: false });
+    sellResponse = () => ({ ok: true, status: "matched", orderId: "exit-2" });
+    await prices.bid("asset", "0.46");
+    await reports.waitFor(/closed after its take-profit order filled/);
+    assert.equal((await trade()).exit_order_id, "exit-2");
+});
+
+test("an accepted but unfilled sell stays open", async () => {
+    sellResponse = () => ({ ok: true, status: "live", orderId: "resting" });
+    await addTrade();
+    await start();
+    await prices.bid("asset", "0.45");
+    await reports.waitFor(/did not fill/);
+    assert.deepEqual(await trade(), { status: "tracking", exit_order_id: null, closed: false });
+});
+
+test("an uncertain sell is held for review and never sent again", async () => {
+    sellResponse = () => { throw new Error("connection lost"); };
+    await addTrade();
+    await start();
+    await prices.bid("asset", "0.45");
+    await reports.waitFor(/outcome is uncertain/);
+    await prices.bid("asset", "0.50");
+    await handle?.stop();
+    assert.equal(sells.length, 1);
+    assert.deepEqual(await trade(), { status: "closing", exit_order_id: null, closed: false });
+});
+
+test("no shares means no sell, and the trade stays open", async () => {
+    heldShares = 0;
+    await addTrade();
+    await start();
+    await prices.bid("asset", "0.45");
+    await reports.waitFor(/no current shares were found/);
+    assert.equal(sells.length, 0);
+    assert.equal((await trade()).status, "tracking");
+});
+
+test("on start, a filled earlier sell is confirmed and closed", async () => {
+    exitOrder = { assetId: "asset", side: "SELL", sizeMatched: "50", originalSize: "50" };
+    await addTrade("closing", "exit-0");
+    await start();
+    assert.deepEqual(await trade(), { status: "closed", exit_order_id: "exit-0", closed: true });
+    assert.equal(sells.length, 0);
+});
+
+test("on start, an unconfirmed earlier sell stays held for review", async () => {
+    exitOrder = { assetId: "asset", side: "SELL", sizeMatched: "10", originalSize: "50" };
+    await addTrade("closing", "exit-0");
+    await start();
+    await reports.waitFor(/could not be verified/);
+    assert.equal((await trade()).status, "closing");
+});
+
+test("on start, an earlier sell without an order ID blocks that outcome", async () => {
+    await addTrade("closing");
+    await client.exec(`
+        INSERT INTO tracked_trades (user_id, order_id, condition_id, asset_id, entry_price_per_share, entry_shares, exit_profit_mode, target_profit_price_per_share)
+        VALUES ('ann', 'entry-2', 'condition', 'asset', 0.40, 50, 'price_per_share', 0.44)`);
+    await start();
+    await reports.waitFor(/no saved order ID/);
+    await prices.bid("asset", "0.45");
+    await handle?.stop();
+    assert.equal(sells.length, 0);
+});
