@@ -1,0 +1,1507 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "2f03e579-85a8-4989-ac14-07163b4e7c2b",
+  "prevIds": [
+    "46b32406-4a5b-4c61-b7a1-bdd2171b3fc2"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "bot_mode"
+      ],
+      "writes": [
+        "s|enum|public.bot_mode",
+        "n|enum|public.bot_mode",
+        "e|enum|public.bot_mode",
+        "n|type|public.bot_mode"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "paper_order_side"
+      ],
+      "writes": [
+        "s|enum|public.paper_order_side",
+        "n|enum|public.paper_order_side",
+        "e|enum|public.paper_order_side",
+        "n|type|public.paper_order_side"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "paper_trade_status"
+      ],
+      "writes": [
+        "s|enum|public.paper_trade_status",
+        "n|enum|public.paper_trade_status",
+        "e|enum|public.paper_trade_status",
+        "n|type|public.paper_trade_status"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "paper_accounts"
+      ],
+      "writes": [
+        "s|tbl|public.paper_accounts",
+        "n|tbl|public.paper_accounts",
+        "e|tbl|public.paper_accounts",
+        "n|rel|public.paper_accounts",
+        "n|type|public.paper_accounts",
+        "n|rel|public.paper_accounts_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "paper_orders"
+      ],
+      "writes": [
+        "s|tbl|public.paper_orders",
+        "n|tbl|public.paper_orders",
+        "e|tbl|public.paper_orders",
+        "n|rel|public.paper_orders",
+        "n|type|public.paper_orders",
+        "n|rel|public.paper_orders_pkey"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.paper_order_side"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "paper_positions"
+      ],
+      "writes": [
+        "s|tbl|public.paper_positions",
+        "n|tbl|public.paper_positions",
+        "e|tbl|public.paper_positions",
+        "n|rel|public.paper_positions",
+        "n|type|public.paper_positions",
+        "n|rel|public.paper_positions_user_asset_pk"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "paper_tracked_trades"
+      ],
+      "writes": [
+        "s|tbl|public.paper_tracked_trades",
+        "n|tbl|public.paper_tracked_trades",
+        "e|tbl|public.paper_tracked_trades",
+        "n|rel|public.paper_tracked_trades",
+        "n|type|public.paper_tracked_trades",
+        "n|rel|public.paper_tracked_trades_pkey"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.trade_exit_profit_mode",
+        "n|enum|public.paper_trade_status"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "bot_runtime",
+        "mode"
+      ],
+      "writes": [
+        "s|col|public.bot_runtime.mode",
+        "n|col|public.bot_runtime.mode",
+        "e|col|public.bot_runtime.mode"
+      ],
+      "reads": [
+        "n|tbl|public.bot_runtime",
+        "n|sch|public",
+        "n|enum|public.bot_mode"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "paper_orders",
+        "paper_orders_user_request_idx"
+      ],
+      "writes": [
+        "s|idx|public.paper_orders_user_request_idx",
+        "n|idx|public.paper_orders_user_request_idx",
+        "e|idx|public.paper_orders_user_request_idx",
+        "n|rel|public.paper_orders_user_request_idx"
+      ],
+      "reads": [
+        "n|tbl|public.paper_orders",
+        "n|sch|public",
+        "n|col|public.paper_orders.user_id",
+        "n|col|public.paper_orders.request_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "paper_orders",
+        "paper_orders_user_created_idx"
+      ],
+      "writes": [
+        "s|idx|public.paper_orders_user_created_idx",
+        "n|idx|public.paper_orders_user_created_idx",
+        "e|idx|public.paper_orders_user_created_idx",
+        "n|rel|public.paper_orders_user_created_idx"
+      ],
+      "reads": [
+        "n|tbl|public.paper_orders",
+        "n|sch|public",
+        "n|col|public.paper_orders.user_id",
+        "n|col|public.paper_orders.created_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "paper_positions",
+        "paper_positions_condition_idx"
+      ],
+      "writes": [
+        "s|idx|public.paper_positions_condition_idx",
+        "n|idx|public.paper_positions_condition_idx",
+        "e|idx|public.paper_positions_condition_idx",
+        "n|rel|public.paper_positions_condition_idx"
+      ],
+      "reads": [
+        "n|tbl|public.paper_positions",
+        "n|sch|public",
+        "n|col|public.paper_positions.condition_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "paper_tracked_trades",
+        "paper_tracked_trades_entry_order_idx"
+      ],
+      "writes": [
+        "s|idx|public.paper_tracked_trades_entry_order_idx",
+        "n|idx|public.paper_tracked_trades_entry_order_idx",
+        "e|idx|public.paper_tracked_trades_entry_order_idx",
+        "n|rel|public.paper_tracked_trades_entry_order_idx"
+      ],
+      "reads": [
+        "n|tbl|public.paper_tracked_trades",
+        "n|sch|public",
+        "n|col|public.paper_tracked_trades.entry_order_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "paper_tracked_trades",
+        "paper_tracked_trades_user_status_idx"
+      ],
+      "writes": [
+        "s|idx|public.paper_tracked_trades_user_status_idx",
+        "n|idx|public.paper_tracked_trades_user_status_idx",
+        "e|idx|public.paper_tracked_trades_user_status_idx",
+        "n|rel|public.paper_tracked_trades_user_status_idx"
+      ],
+      "reads": [
+        "n|tbl|public.paper_tracked_trades",
+        "n|sch|public",
+        "n|col|public.paper_tracked_trades.user_id",
+        "n|col|public.paper_tracked_trades.status"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "paper_accounts"
+      ],
+      "writes": [
+        "s|fk|public.paper_accounts.paper_accounts_user_id_user_id_fkey",
+        "n|fk|public.paper_accounts.paper_accounts_user_id_user_id_fkey",
+        "e|fk|public.paper_accounts.paper_accounts_user_id_user_id_fkey",
+        "n|con|public.paper_accounts.paper_accounts_user_id_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.paper_accounts",
+        "n|sch|public",
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|col|public.paper_accounts.user_id",
+        "n|col|public.user.id",
+        "e|uniqueness|public.user.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "paper_orders"
+      ],
+      "writes": [
+        "s|fk|public.paper_orders.paper_orders_user_id_user_id_fkey",
+        "n|fk|public.paper_orders.paper_orders_user_id_user_id_fkey",
+        "e|fk|public.paper_orders.paper_orders_user_id_user_id_fkey",
+        "n|con|public.paper_orders.paper_orders_user_id_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.paper_orders",
+        "n|sch|public",
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|col|public.paper_orders.user_id",
+        "n|col|public.user.id",
+        "e|uniqueness|public.user.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "paper_positions"
+      ],
+      "writes": [
+        "s|fk|public.paper_positions.paper_positions_user_id_user_id_fkey",
+        "n|fk|public.paper_positions.paper_positions_user_id_user_id_fkey",
+        "e|fk|public.paper_positions.paper_positions_user_id_user_id_fkey",
+        "n|con|public.paper_positions.paper_positions_user_id_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.paper_positions",
+        "n|sch|public",
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|col|public.paper_positions.user_id",
+        "n|col|public.user.id",
+        "e|uniqueness|public.user.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "paper_tracked_trades"
+      ],
+      "writes": [
+        "s|fk|public.paper_tracked_trades.paper_tracked_trades_user_id_user_id_fkey",
+        "n|fk|public.paper_tracked_trades.paper_tracked_trades_user_id_user_id_fkey",
+        "e|fk|public.paper_tracked_trades.paper_tracked_trades_user_id_user_id_fkey",
+        "n|con|public.paper_tracked_trades.paper_tracked_trades_user_id_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.paper_tracked_trades",
+        "n|sch|public",
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|col|public.paper_tracked_trades.user_id",
+        "n|col|public.user.id",
+        "e|uniqueness|public.user.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "paper_tracked_trades"
+      ],
+      "writes": [
+        "s|fk|public.paper_tracked_trades.paper_tracked_trades_entry_order_id_paper_orders_id_fkey",
+        "n|fk|public.paper_tracked_trades.paper_tracked_trades_entry_order_id_paper_orders_id_fkey",
+        "e|fk|public.paper_tracked_trades.paper_tracked_trades_entry_order_id_paper_orders_id_fkey",
+        "n|con|public.paper_tracked_trades.paper_tracked_trades_entry_order_id_paper_orders_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.paper_tracked_trades",
+        "n|sch|public",
+        "n|tbl|public.paper_orders",
+        "n|sch|public",
+        "n|col|public.paper_tracked_trades.entry_order_id",
+        "n|col|public.paper_orders.id",
+        "e|uniqueness|public.paper_orders.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "paper_tracked_trades"
+      ],
+      "writes": [
+        "s|fk|public.paper_tracked_trades.paper_tracked_trades_exit_order_id_paper_orders_id_fkey",
+        "n|fk|public.paper_tracked_trades.paper_tracked_trades_exit_order_id_paper_orders_id_fkey",
+        "e|fk|public.paper_tracked_trades.paper_tracked_trades_exit_order_id_paper_orders_id_fkey",
+        "n|con|public.paper_tracked_trades.paper_tracked_trades_exit_order_id_paper_orders_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.paper_tracked_trades",
+        "n|sch|public",
+        "n|tbl|public.paper_orders",
+        "n|sch|public",
+        "n|col|public.paper_tracked_trades.exit_order_id",
+        "n|col|public.paper_orders.id",
+        "e|uniqueness|public.paper_orders.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "paper_accounts",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "paper_orders",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "paper_positions",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "paper_tracked_trades",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "bot_mode",
+        "values": [
+          "paper",
+          "live"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "paper_order_side",
+        "values": [
+          "buy",
+          "sell",
+          "settlement"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "paper_trade_status",
+        "values": [
+          "tracking",
+          "closed"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "bot_runtime",
+        "name": "mode",
+        "type": "bot_mode",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'paper'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "paper_accounts",
+        "name": "user_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "paper_accounts",
+        "name": "starting_balance",
+        "type": "numeric(20,6)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "paper_accounts",
+        "name": "cash_balance",
+        "type": "numeric(20,6)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "paper_accounts",
+        "name": "created_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "paper_accounts",
+        "name": "updated_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "paper_orders",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "paper_orders",
+        "name": "user_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "paper_orders",
+        "name": "request_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "paper_orders",
+        "name": "side",
+        "type": "paper_order_side",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "paper_orders",
+        "name": "condition_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "paper_orders",
+        "name": "asset_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "paper_orders",
+        "name": "outcome",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "paper_orders",
+        "name": "shares",
+        "type": "numeric(20,6)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "paper_orders",
+        "name": "average_price",
+        "type": "numeric(12,8)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "paper_orders",
+        "name": "value",
+        "type": "numeric(20,6)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "paper_orders",
+        "name": "fee",
+        "type": "numeric(20,6)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "paper_orders",
+        "name": "fee_rate",
+        "type": "numeric(12,8)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "paper_orders",
+        "name": "fee_exponent",
+        "type": "numeric(8,4)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "paper_orders",
+        "name": "realized_profit",
+        "type": "numeric(20,6)",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "paper_orders",
+        "name": "created_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "paper_positions",
+        "name": "user_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "paper_positions",
+        "name": "asset_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "paper_positions",
+        "name": "condition_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "paper_positions",
+        "name": "outcome",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "paper_positions",
+        "name": "shares",
+        "type": "numeric(20,6)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "paper_positions",
+        "name": "cost",
+        "type": "numeric(20,6)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "paper_positions",
+        "name": "updated_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "paper_tracked_trades",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "paper_tracked_trades",
+        "name": "user_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "paper_tracked_trades",
+        "name": "entry_order_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "paper_tracked_trades",
+        "name": "condition_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "paper_tracked_trades",
+        "name": "asset_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "paper_tracked_trades",
+        "name": "entry_price_per_share",
+        "type": "numeric(12,8)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "paper_tracked_trades",
+        "name": "entry_shares",
+        "type": "numeric(20,6)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "paper_tracked_trades",
+        "name": "exit_profit_mode",
+        "type": "trade_exit_profit_mode",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "paper_tracked_trades",
+        "name": "target_profit_percent",
+        "type": "numeric(8,4)",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "paper_tracked_trades",
+        "name": "target_profit_price_per_share",
+        "type": "numeric(12,8)",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "paper_tracked_trades",
+        "name": "status",
+        "type": "paper_trade_status",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'tracking'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "paper_tracked_trades",
+        "name": "exit_order_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "paper_tracked_trades",
+        "name": "closed_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "paper_tracked_trades",
+        "name": "created_at",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "paper_orders",
+        "name": "paper_orders_user_request_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "user_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "request_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "paper_orders",
+        "name": "paper_orders_user_created_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "user_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "created_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "paper_positions",
+        "name": "paper_positions_condition_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "condition_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "paper_tracked_trades",
+        "name": "paper_tracked_trades_entry_order_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "entry_order_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "paper_tracked_trades",
+        "name": "paper_tracked_trades_user_status_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "user_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "status",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "paper_accounts",
+        "name": "paper_accounts_user_id_user_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "user_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "user",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "paper_orders",
+        "name": "paper_orders_user_id_user_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "user_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "user",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "paper_positions",
+        "name": "paper_positions_user_id_user_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "user_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "user",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "paper_tracked_trades",
+        "name": "paper_tracked_trades_user_id_user_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "user_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "user",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "paper_tracked_trades",
+        "name": "paper_tracked_trades_entry_order_id_paper_orders_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "entry_order_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "paper_orders",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "paper_tracked_trades",
+        "name": "paper_tracked_trades_exit_order_id_paper_orders_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "exit_order_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "paper_orders",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "paper_positions",
+        "name": "paper_positions_user_asset_pk",
+        "columns": [
+          "user_id",
+          "asset_id"
+        ],
+        "nameExplicit": true,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "paper_accounts",
+        "name": "paper_accounts_pkey",
+        "columns": [
+          "user_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "paper_orders",
+        "name": "paper_orders_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "paper_tracked_trades",
+        "name": "paper_tracked_trades_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "paper_accounts",
+        "name": "paper_accounts_balance_check",
+        "value": "\"starting_balance\" > 0 and \"cash_balance\" >= 0",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "paper_orders",
+        "name": "paper_orders_values_check",
+        "value": "\"shares\" > 0 and \"value\" >= 0 and \"fee\" >= 0",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "paper_positions",
+        "name": "paper_positions_values_check",
+        "value": "\"shares\" > 0 and \"cost\" >= 0",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "paper_tracked_trades",
+        "name": "paper_tracked_trades_target_check",
+        "value": "(\"exit_profit_mode\" = 'percentage' and \"target_profit_percent\" is not null and \"target_profit_price_per_share\" is null) or (\"exit_profit_mode\" = 'price_per_share' and \"target_profit_price_per_share\" is not null and \"target_profit_percent\" is null)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "paper_tracked_trades",
+        "name": "paper_tracked_trades_status_check",
+        "value": "(\"status\" = 'tracking' and \"exit_order_id\" is null and \"closed_at\" is null) or (\"status\" = 'closed' and \"exit_order_id\" is not null and \"closed_at\" is not null)",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

@@ -11,7 +11,8 @@
     "bot:start": "node --conditions=react-server --require ./src/bot/server-bootstrap.cjs --import tsx src/bot/cli.ts start",
     "bot:stop": "node --conditions=react-server --require ./src/bot/server-bootstrap.cjs --import tsx src/bot/cli.ts stop",
     "test:bot": "node --conditions=react-server --require ./src/bot/server-bootstrap.cjs --import tsx --test src/bot/worker.test.ts src/bot/order-lock.test.ts src/bot/tracked-trade-bot.test.ts",
-    "test:orders": "node --import tsx --test src/lib/limit-order.test.ts"
+    "test:orders": "node --import tsx --test src/lib/limit-order.test.ts",
+    "test:paper": "node --conditions=react-server --require ./src/bot/server-bootstrap.cjs --import tsx --test src/lib/paper-fill.test.ts src/lib/paper-account.test.ts"
   },
   "dependencies": {
     "@better-auth/drizzle-adapter": "^1.7.28",
@@ -28,6 +29,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",
     "@types/pg": "^8.23.1",

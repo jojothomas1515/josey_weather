@@ -4,6 +4,8 @@ import { check, index, pgEnum, pgTable, primaryKey, text, timestamp } from "driz
 
 export const botDesiredState = pgEnum("bot_desired_state", ["running", "stopped"]);
 
+export const botMode = pgEnum("bot_mode", ["paper", "live"]);
+
 export const botRuntime = pgTable(
     "bot_runtime",
     {
@@ -12,6 +14,8 @@ export const botRuntime = pgTable(
             .references(() => user.id, { onDelete: "cascade" }),
         botType: text("bot_type").notNull(),
         desiredState: botDesiredState("desired_state").default("stopped").notNull(),
+        // Only changes while the bot is stopped and no worker holds its lease.
+        mode: botMode("mode").default("paper").notNull(),
         leaseOwner: text("lease_owner"),
         leaseExpiresAt: timestamp("lease_expires_at"),
         heartbeatAt: timestamp("heartbeat_at"),
