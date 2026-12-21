@@ -9,13 +9,13 @@ function printUsage(): never {
     throw new Error([
         "Usage:",
         "  pnpm bot:worker",
-        "  pnpm bot:start -- <botType> <userId>",
+        "  pnpm bot:start -- <botType> <userId> <paper|live>",
         "  pnpm bot:stop -- <botType> <userId>",
     ].join("\n"));
 }
 
 async function main() {
-    const [command, botType, userId] = process.argv.slice(2);
+    const [command, botType, userId, mode] = process.argv.slice(2);
     if (command === "worker") {
         const controller = new AbortController();
         const stopWorker = () => controller.abort();
@@ -29,9 +29,19 @@ async function main() {
         printUsage();
     }
 
-    if (command === "start") await requestBotStart(userId, botType);
-    else await requestBotStop(userId, botType);
-    console.info(`Requested ${command} for ${botType}.`);
+    if (command === "stop") {
+        await requestBotStop(userId, botType);
+        console.info(`Requested stop for ${botType}.`);
+        return;
+    }
+
+    if (mode !== "paper" && mode !== "live") printUsage();
+    if (!await requestBotStart(userId, botType, mode)) {
+        console.error("Stop this bot and wait for the worker to release it before changing its mode.");
+        process.exitCode = 1;
+        return;
+    }
+    console.info(`Requested ${mode} start for ${botType}.`);
 }
 
 const invokedDirectly = process.argv[1]

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { getTakeProfitTarget } from "@/bot/tracked-trade-bot";
+import { getTakeProfitTarget } from "@/lib/take-profit";
 
 test("percentage take-profit target uses entry price and percent", () => {
     const target = getTakeProfitTarget(0.4, "percentage", 25, null);

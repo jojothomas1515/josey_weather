@@ -1,6 +1,7 @@
 import "server-only";
 
 import { randomUUID } from "node:crypto";
+import type { BotMode } from "@/bot/executors/types";
 import { botRegistry, isBotType, type BotType, type BotHandle } from "@/bot/registry";
 import {
     claimBotLease,
@@ -9,32 +10,41 @@ import {
     releaseBotLease,
     renewBotLease,
 } from "@/bot/control";
+import db from "@/lib/drizzle";
+import { settleResolvedPaperPositions } from "@/lib/paper-settlement";
+import publicClient from "@/services/polymarket";
 
 const WORKER_POLL_MS = 5_000;
 const LEASE_HEARTBEAT_MS = 15_000;
 const START_FAILURE_BACKOFF_MS = 60_000;
+const PAPER_SETTLEMENT_INTERVAL_MS = 5 * 60_000;
 
 export type BotWorkerRuntimeStore = {
     listRequestedBots: () => Promise<Array<{ userId: string; botType: string }>>;
-    claimBotLease: (userId: string, botType: string, workerId: string) => Promise<boolean>;
-    renewBotLease: (userId: string, botType: string, workerId: string) => Promise<boolean>;
+    claimBotLease: (userId: string, botType: string, workerId: string) => Promise<BotMode | null>;
+    renewBotLease: (userId: string, botType: string, workerId: string, mode: BotMode) => Promise<boolean>;
     releaseBotLease: (userId: string, botType: string, workerId: string) => Promise<void>;
     recordBotStartupError: (userId: string, botType: string, workerId: string) => Promise<void>;
 };
+
+type WorkerHandlers = Readonly<Record<string, { start: (userId: string, mode: BotMode) => Promise<BotHandle> }>>;
 
 export type BotWorkerOptions = {
     workerId?: string;
     pollIntervalMs?: number;
     heartbeatIntervalMs?: number;
     startFailureBackoffMs?: number;
-    handlers?: Readonly<Record<string, { start: (userId: string) => Promise<BotHandle> }>>;
+    handlers?: WorkerHandlers;
     store?: BotWorkerRuntimeStore;
+    /** Pays out resolved paper positions. Defaults to the database only when no custom store is given. */
+    settlePaperPositions?: () => Promise<unknown>;
+    paperSettlementIntervalMs?: number;
 };
 
 const postgresStore: BotWorkerRuntimeStore = {
     listRequestedBots,
     claimBotLease: (userId, botType, workerId) => claimBotLease(userId, botType as BotType, workerId),
-    renewBotLease: (userId, botType, workerId) => renewBotLease(userId, botType as BotType, workerId),
+    renewBotLease: (userId, botType, workerId, mode) => renewBotLease(userId, botType as BotType, workerId, mode),
     releaseBotLease: (userId, botType, workerId) => releaseBotLease(userId, botType as BotType, workerId),
     recordBotStartupError: (userId, botType, workerId) => recordBotStartupError(userId, botType as BotType, workerId),
 };
@@ -78,9 +88,10 @@ export async function runBotWorker(signal: AbortSignal, options: BotWorkerOption
     const pollIntervalMs = options.pollIntervalMs ?? WORKER_POLL_MS;
     const heartbeatIntervalMs = options.heartbeatIntervalMs ?? LEASE_HEARTBEAT_MS;
     const startFailureBackoffMs = options.startFailureBackoffMs ?? START_FAILURE_BACKOFF_MS;
-    const handlers: Readonly<Record<string, { start: (userId: string) => Promise<BotHandle> }>> =
-        options.handlers ?? botRegistry;
+    const handlers: WorkerHandlers = options.handlers ?? botRegistry;
     const store = options.store ?? postgresStore;
+    const settlePaperPositions = options.settlePaperPositions
+        ?? (options.store ? undefined : () => settleResolvedPaperPositions(db, publicClient));
     const running = new Map<string, RunningBot>();
     const pendingStops = new Set<Promise<void>>();
     const failedStartUntil = new Map<string, number>();
@@ -108,7 +119,9 @@ export async function runBotWorker(signal: AbortSignal, options: BotWorkerOption
     const startRequestedBot = async (userId: string, botType: BotType) => {
         const key = botKey(userId, botType);
         if ((failedStartUntil.get(key) ?? 0) > Date.now()) return;
-        if (running.has(key) || !(await store.claimBotLease(userId, botType, workerId))) return;
+        if (running.has(key)) return;
+        const mode = await store.claimBotLease(userId, botType, workerId);
+        if (!mode) return;
 
         let handle: BotHandle;
         try {
@@ -117,10 +130,10 @@ export async function runBotWorker(signal: AbortSignal, options: BotWorkerOption
                 await store.releaseBotLease(userId, botType, workerId).catch(() => undefined);
                 return;
             }
-            handle = await handler.start(userId);
+            handle = await handler.start(userId, mode);
         } catch {
             console.error("Bot startup failed.", { botType });
-            const retained = await store.claimBotLease(userId, botType, workerId).catch(() => false);
+            const retained = await store.claimBotLease(userId, botType, workerId).catch(() => null);
             if (retained) {
                 await store.recordBotStartupError(userId, botType, workerId).catch(() => undefined);
                 failedStartUntil.set(key, Date.now() + startFailureBackoffMs);
@@ -147,7 +160,7 @@ export async function runBotWorker(signal: AbortSignal, options: BotWorkerOption
             heartbeat: setInterval(() => {
                 if (bot.heartbeatInProgress || bot.stopping) return;
                 bot.heartbeatInProgress = true;
-                void store.renewBotLease(userId, botType, workerId)
+                void store.renewBotLease(userId, botType, workerId, mode)
                     .then((renewed) => {
                         if (!renewed) {
                             console.error("Bot lease was lost; stopping the bot.", { botType });
@@ -191,6 +204,17 @@ export async function runBotWorker(signal: AbortSignal, options: BotWorkerOption
         }
     };
 
+    // Runs beside the bots, so slow or failing settlement never delays a sell.
+    let settlement: Promise<void> | undefined;
+    const settle = () => {
+        if (!settlePaperPositions || settlement || signal.aborted) return;
+        settlement = settlePaperPositions()
+            .then(() => undefined, () => console.error("Could not check paper positions for settlement."))
+            .finally(() => { settlement = undefined; });
+    };
+    settle();
+    const settlementTimer = setInterval(settle, options.paperSettlementIntervalMs ?? PAPER_SETTLEMENT_INTERVAL_MS);
+
     try {
         while (!signal.aborted) {
             try {
@@ -201,10 +225,12 @@ export async function runBotWorker(signal: AbortSignal, options: BotWorkerOption
             await waitForPoll(signal, pollIntervalMs);
         }
     } finally {
+        clearInterval(settlementTimer);
         await Promise.all([...running.values()].map(stopBot));
         await Promise.all([...pendingStops]);
         await Promise.all([...failedStartLeases.values()].map(({ userId, botType }) =>
             store.releaseBotLease(userId, botType, workerId).catch(() => undefined),
         ));
+        await settlement;
     }
 }

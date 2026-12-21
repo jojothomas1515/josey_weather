@@ -3,8 +3,11 @@ import "server-only";
 import {
     AssetType,
     createSecureClient,
+    InsufficientLiquidityError,
     OrderSide,
     OrderType,
+    SigningError,
+    UserInputError,
     WalletType,
     type SecureClient,
     type SecureClientOptions,
@@ -17,6 +20,11 @@ type OptionsWithoutSigner<T> = T extends { signer: unknown } ? Omit<T, "signer">
 type PolyMarketSecureOptions = OptionsWithoutSigner<SecureClientOptions>;
 type ApiCredentials = Awaited<ReturnType<typeof createSecureClient>>["credentials"];
 type OrderResponse = Awaited<ReturnType<SecureClient["placeMarketOrder"]>>;
+
+/** True for errors thrown while an order is being prepared, which means it never reached Polymarket. */
+export function wasOrderNeverSent(error: unknown): boolean {
+    return error instanceof UserInputError || error instanceof InsufficientLiquidityError || error instanceof SigningError;
+}
 
 export type PolymarketOpenOrder = {
     id: string;
@@ -41,6 +49,19 @@ export type PolymarketFilledBuyOrder = {
     filledShares: string;
     averagePrice: string;
     lastFilledAt: string;
+};
+
+export type PolymarketPosition = {
+    assetId: string;
+    conditionId: string;
+    outcome: string | null;
+    title: string | null;
+    eventSlug: string | null;
+    shares: string;
+    /** What the shares still held cost, including fees. */
+    cost: string;
+    price: string;
+    resolved: boolean;
 };
 
 type AccountTrade = Awaited<ReturnType<SecureClient["listAccountTrades"]>> extends AsyncIterable<infer TPage>
@@ -88,6 +109,22 @@ function aggregateBuyFills(accountTrades: AccountTrade[], onlyOrderId?: string) 
         averagePrice: String(fill.notional / fill.shares),
         lastFilledAt: fill.lastFilledAt,
     }));
+}
+
+type AccountPosition = Awaited<ReturnType<ReturnType<SecureClient["listPositions"]>["firstPage"]>>["items"][number];
+
+export function toPolymarketPosition(position: AccountPosition): PolymarketPosition {
+    return {
+        assetId: position.assetId,
+        conditionId: position.conditionId,
+        outcome: position.outcome ?? null,
+        title: position.title ?? null,
+        eventSlug: position.eventSlug ?? null,
+        shares: position.currentSize,
+        cost: position.totalCostUsdc,
+        price: position.currentPrice,
+        resolved: position.redeemable,
+    };
 }
 
 export function toPolymarketApiCredentials(credentials: { key: string; secret: string; passphrase: string }): ApiCredentials {
@@ -142,6 +179,12 @@ export class PolyMarketSecure {
         return formatUnits(BigInt(result.balance), 6);
     }
 
+    /** Streams this account's own order and trade events. It only listens. */
+    async subscribeToAccount(privateKey: string) {
+        const client = await this.connect(privateKey);
+        return client.subscribe([{ topic: "user" }]);
+    }
+
     async getBuyPrice(privateKey: string, assetId: string): Promise<string> {
         const client = await this.connect(privateKey);
         return client.fetchPrice({ assetId, side: OrderSide.BUY });
@@ -151,6 +194,13 @@ export class PolyMarketSecure {
         const client = await this.connect(privateKey);
         const page = await client.listAccountTrades().firstPage();
         return aggregateBuyFills(page.items).sort((a, b) => Date.parse(b.lastFilledAt) - Date.parse(a.lastFilledAt));
+    }
+
+    /** Lists held positions, largest value first. Includes resolved winners not redeemed yet, but not worthless losers. */
+    async listOpenPositions(privateKey: string): Promise<PolymarketPosition[]> {
+        const client = await this.connect(privateKey);
+        const page = await client.listPositions({ pageSize: 200 }).firstPage();
+        return page.items.map(toPolymarketPosition).filter((position) => !position.resolved || Number(position.price) > 0);
     }
 
     async getCurrentPositionSize(privateKey: string, assetId: string, conditionId: string): Promise<number> {
@@ -204,6 +254,17 @@ export class PolyMarketSecure {
             ));
         }
         return aggregateBuyFills(matchingTrades, orderId)[0] ?? null;
+    }
+
+    /** Every filled buy of one outcome, newest first. */
+    async listFilledBuys(privateKey: string, assetId: string, conditionId: string): Promise<PolymarketFilledBuyOrder[]> {
+        const client = await this.connect(privateKey);
+        const trades: AccountTrade[] = [];
+        // By market, because a buy can be matched against a trade of the opposite outcome.
+        for await (const page of client.listAccountTrades({ market: conditionId })) trades.push(...page.items);
+        return aggregateBuyFills(trades)
+            .filter((buy) => buy.assetId === assetId)
+            .sort((a, b) => Date.parse(b.lastFilledAt) - Date.parse(a.lastFilledAt));
     }
 
     async isOrderOpen(privateKey: string, orderId: string): Promise<boolean> {

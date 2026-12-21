@@ -1,4 +1,4 @@
-import {createPublicClient, type PublicClient, SearchSort} from "@polymarket/client";
+import {createPublicClient, type Market, type PublicClient, SearchSort} from "@polymarket/client";
 
 
 export class PolyMarketPublic {
@@ -16,6 +16,26 @@ export class PolyMarketPublic {
             sort: SearchSort.Liquidity,
         })
 
+    }
+
+    /** Fetches markets in any state. The SDK returns only open markets unless closed ones are requested. */
+    async getMarketsByConditionIds(conditionIds: string[]): Promise<Market[]> {
+        const ids = [...new Set(conditionIds)];
+        const markets: Market[] = [];
+        for (let index = 0; index < ids.length; index += 50) {
+            const batch = ids.slice(index, index + 50);
+            const page = await this.client.listMarkets({
+                conditionIds: batch,
+                closed: "any",
+                pageSize: batch.length,
+            }).firstPage();
+            markets.push(...page.items);
+        }
+        return markets;
+    }
+
+    async getOrderBook(assetId: string) {
+        return this.client.fetchOrderBook({assetId});
     }
 
     async getWeatherEvents() {

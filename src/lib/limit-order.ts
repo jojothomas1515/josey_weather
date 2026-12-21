@@ -31,20 +31,43 @@ function formatCents(priceUnits: number): string {
     return `${priceUnits / PRICE_UNITS_PER_CENT}¢`;
 }
 
-/** Validates a limit buy against the market's rules and works out its exact size and maximum cost. */
-export function quoteLimitOrder(input: LimitOrderInput): LimitOrderQuote {
-    const tickUnits = tickSizeToUnits(input.tickSize);
-    if (tickUnits === null) return { ok: false, message: "Limit orders are unavailable for this market right now." };
+export type PriceCheck =
+    | { ok: true; priceUnits: number; price: number }
+    | { ok: false; message: string };
 
-    const exactPriceUnits = input.limitPriceCents * PRICE_UNITS_PER_CENT;
+/** Checks that a price in cents is one this market accepts. `name` is used in the message, such as "limit price". */
+export function checkPriceCents(priceCents: number, tickSize: number | null, name: string): PriceCheck {
+    const tickUnits = tickSizeToUnits(tickSize);
+    if (tickUnits === null) return { ok: false, message: "This market's price steps are unavailable right now." };
+
+    const exactPriceUnits = priceCents * PRICE_UNITS_PER_CENT;
     const priceUnits = Math.round(exactPriceUnits);
     const maxPriceUnits = PRICE_UNITS_PER_DOLLAR - tickUnits;
     if (!Number.isFinite(exactPriceUnits) || exactPriceUnits < tickUnits - FLOAT_TOLERANCE || exactPriceUnits > maxPriceUnits + FLOAT_TOLERANCE) {
-        return { ok: false, message: `Enter a limit price between ${formatCents(tickUnits)} and ${formatCents(maxPriceUnits)}.` };
+        return { ok: false, message: `Enter a ${name} between ${formatCents(tickUnits)} and ${formatCents(maxPriceUnits)}.` };
     }
     if (Math.abs(exactPriceUnits - priceUnits) > FLOAT_TOLERANCE || priceUnits % tickUnits !== 0) {
-        return { ok: false, message: `The limit price must be in steps of ${formatCents(tickUnits)}.` };
+        return { ok: false, message: `The ${name} must be in steps of ${formatCents(tickUnits)}.` };
     }
+    return { ok: true, priceUnits, price: priceUnits / PRICE_UNITS_PER_DOLLAR };
+}
+
+/** The lowest price this market accepts that is not below `price`. Null if there is none or the step is unknown. */
+export function roundUpToPriceStep(price: number, tickSize: number | null): number | null {
+    const tickUnits = tickSizeToUnits(tickSize);
+    if (tickUnits === null || !Number.isFinite(price) || price <= 0) return null;
+    const priceUnits = Math.ceil(price * PRICE_UNITS_PER_DOLLAR / tickUnits - FLOAT_TOLERANCE) * tickUnits;
+    return priceUnits <= PRICE_UNITS_PER_DOLLAR - tickUnits ? priceUnits / PRICE_UNITS_PER_DOLLAR : null;
+}
+
+/** Validates a limit buy against the market's rules and works out its exact size and maximum cost. */
+export function quoteLimitOrder(input: LimitOrderInput): LimitOrderQuote {
+    if (tickSizeToUnits(input.tickSize) === null) {
+        return { ok: false, message: "Limit orders are unavailable for this market right now." };
+    }
+    const checked = checkPriceCents(input.limitPriceCents, input.tickSize, "limit price");
+    if (!checked.ok) return checked;
+    const { priceUnits } = checked;
 
     if (!Number.isFinite(input.amount) || input.amount <= 0) {
         return { ok: false, message: "Enter an amount greater than zero." };

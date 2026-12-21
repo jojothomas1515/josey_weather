@@ -41,6 +41,11 @@ export const PlacePolymarketOrderSchema = z.discriminatedUnion("orderType", [
     }),
 ]);
 
+export const ExitLivePositionSchema = z.object({
+    assetId: z.string().trim().min(1, "Choose a position to exit."),
+    minPriceCents: z.coerce.number("Enter a minimum price.").positive("Enter a minimum price greater than zero.").finite(),
+});
+
 export const CancelPolymarketOrderSchema = z.object({
     orderId: z.string().trim().min(1, "Choose an order to cancel."),
 });

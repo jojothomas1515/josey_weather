@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import Description from "./InformationDescription";
 import { MarketTradeButtons } from "./MarketTradeButtons";
 import { getCurrentSession } from "@/lib/get-current-session";
+import { resolveFeeTerms } from "@/lib/paper-fill";
 import { getPolymarketAccountStatus } from "@/lib/polymarket-account";
 
 export function Information({ params }: { params: Promise<{ slug: string }> }) {
@@ -52,6 +53,7 @@ async function EventInformation({ params }: { params: Promise<{ slug: string }> 
                         }))}
                         tickSize={market.trading.minimumTickSize ?? null}
                         minimumOrderSize={market.trading.minimumOrderSize == null ? null : Number(market.trading.minimumOrderSize)}
+                        feeTerms={resolveFeeTerms(market.trading)}
                         hasApiCredentials={credentialStatus.hasApiCredentials}
                         hasSignerKey={credentialStatus.hasSignerKey}
                     />

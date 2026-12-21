@@ -1,12 +1,16 @@
 'use client';
 
-import { useActionState, useEffect, useMemo, useState } from "react";
+import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { placePaperOrder, type PaperActionState } from "@/actions/paper.actions";
 import { placePolymarketOrder, type PolymarketOrderActionState } from "@/actions/polymarket.actions";
 import { quoteLimitOrder, suggestLimitPriceCents } from "@/lib/limit-order";
+import type { FeeTerms } from "@/lib/paper-fill";
+import { setTradingMode, useTradingMode } from "@/lib/trading-mode";
 import publicClient from "@/services/polymarket";
 import type { LimitOrderExpiry } from "@/validators/polymarket.validator";
+import PaperOrderForm from "./PaperOrderForm";
 import styles from "./Information.module.css";
 import modalStyles from "./TradeModal.module.css";
 
@@ -21,6 +25,7 @@ const expiryOptions: Array<{ value: LimitOrderExpiry; label: string }> = [
 ];
 
 const initialOrderState: PolymarketOrderActionState = { status: "idle", message: "" };
+const initialPaperState: PaperActionState = { status: "idle", message: "" };
 
 export function MarketTradeButtons({
     eventSlug,
@@ -29,6 +34,7 @@ export function MarketTradeButtons({
     outcomes,
     tickSize,
     minimumOrderSize,
+    feeTerms,
     hasApiCredentials,
     hasSignerKey,
 }: {
@@ -38,6 +44,7 @@ export function MarketTradeButtons({
     outcomes: Outcome[];
     tickSize: number | null;
     minimumOrderSize: number | null;
+    feeTerms: FeeTerms | null;
     hasApiCredentials: boolean;
     hasSignerKey: boolean;
 }) {
@@ -140,6 +147,7 @@ export function MarketTradeButtons({
             }}
             tickSize={tickSize}
             minimumOrderSize={minimumOrderSize}
+            feeTerms={feeTerms}
             needsSetup={needsSetup}
             onClose={() => setSelectedOutcome(null)}
         />}
@@ -152,6 +160,15 @@ function formatPrice(price: string | null) {
     return Number.isFinite(value) ? (value * 100).toFixed(2) + "¢" : "Price unavailable";
 }
 
+/** A random UUID. crypto.randomUUID is missing on plain-HTTP addresses, such as a phone on the local network. */
+function createRequestId() {
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+    return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join("-");
+}
+
 function TradeModal({
     eventSlug,
     marketId,
@@ -159,6 +176,7 @@ function TradeModal({
     outcome,
     tickSize,
     minimumOrderSize,
+    feeTerms,
     needsSetup,
     onClose,
 }: {
@@ -168,6 +186,7 @@ function TradeModal({
     outcome: Outcome;
     tickSize: number | null;
     minimumOrderSize: number | null;
+    feeTerms: FeeTerms | null;
     needsSetup: boolean;
     onClose: () => void;
 }) {
@@ -178,6 +197,25 @@ function TradeModal({
     const [amountMode, setAmountMode] = useState<"usd" | "shares">("usd");
     const [amount, setAmount] = useState("");
     const [orderState, orderAction, pending] = useActionState(placePolymarketOrder, initialOrderState);
+    // Retrying the same order reuses its ID, so a lost response cannot buy twice.
+    const paperRequest = useRef<{ order: string; id: string } | null>(null);
+    const [paperState, paperAction, paperPending] = useActionState(
+        async (previousState: PaperActionState, formData: FormData): Promise<PaperActionState> => {
+            const order = JSON.stringify([formData.get("assetId"), formData.get("amountMode"), formData.get("amount")]);
+            if (paperRequest.current?.order !== order) paperRequest.current = { order, id: createRequestId() };
+            formData.set("requestId", paperRequest.current.id);
+            try {
+                const result = await placePaperOrder(previousState, formData);
+                if (result.status === "success") paperRequest.current = null;
+                return result;
+            } catch {
+                return { status: "error", message: "The connection was lost. Submit the same order again; it cannot fill twice." };
+            }
+        },
+        initialPaperState,
+    );
+    const isPaper = useTradingMode() !== "live";
+    const busy = pending || paperPending;
     const price = outcome.price?.trim() ? Number(outcome.price) : Number.NaN;
     const amountValue = Number(amount);
     const estimatedUsd = amountValue > 0
@@ -209,26 +247,37 @@ function TradeModal({
     }, [onClose]);
 
     return <div className={modalStyles.backdrop} onMouseDown={(event) => {
-        if (event.target === event.currentTarget && !pending) onClose();
+        if (event.target === event.currentTarget && !busy) onClose();
     }}>
         <section className={modalStyles.modal} role="dialog" aria-modal="true" aria-labelledby="trade-title">
-            {setupRequired && <div className={modalStyles.setupNotice}>
+            {!isPaper && setupRequired && <div className={modalStyles.setupNotice}>
                 <span>Polymarket credentials or signing key are not configured.</span>
                 <Link href="/dashboard/settings">Open Polymarket settings</Link>
             </div>}
             <header className={modalStyles.modalHeader}>
                 <div>
-                    <p className={modalStyles.eyebrow}>Buy outcome</p>
+                    <p className={modalStyles.eyebrow}>{isPaper ? "Paper buy" : "Buy outcome"}</p>
                     <h2 id="trade-title">{outcome.label}</h2>
                     <p>{marketTitle}</p>
                 </div>
-                <button type="button" className={modalStyles.close} onClick={onClose} aria-label="Close order dialog" disabled={pending}>×</button>
+                <button type="button" className={modalStyles.close} onClick={onClose} aria-label="Close order dialog" disabled={busy}>×</button>
             </header>
+            <div className={`${modalStyles.amountModes} ${modalStyles.accountModes}`} role="group" aria-label="Trading mode">
+                <button type="button" disabled={busy} aria-pressed={!isPaper} className={isPaper ? "" : modalStyles.activeMode} onClick={() => setTradingMode("live")}>Live</button>
+                <button type="button" disabled={busy} aria-pressed={isPaper} className={isPaper ? modalStyles.activeMode : ""} onClick={() => setTradingMode("paper")}>Paper</button>
+            </div>
             <div className={modalStyles.quote}>
                 <span>Current price</span>
                 <strong>{formatPrice(outcome.price)} per share</strong>
             </div>
-            <form action={orderAction} className={modalStyles.form}>
+            {isPaper ? <PaperOrderForm
+                marketId={marketId}
+                outcome={outcome}
+                fees={feeTerms}
+                state={paperState}
+                action={paperAction}
+                pending={paperPending}
+            /> : <form action={orderAction} className={modalStyles.form}>
                 <input type="hidden" name="eventSlug" value={eventSlug} />
                 <input type="hidden" name="marketId" value={marketId} />
                 <input type="hidden" name="assetId" value={outcome.tokenId ?? ""} />
@@ -318,7 +367,7 @@ function TradeModal({
                 <button className={modalStyles.submit} type="submit" disabled={pending || setupRequired || !amount || Number(amount) <= 0 || !outcome.tokenId || (isLimit && !limitQuote?.ok)}>
                     {pending ? "Placing order…" : isLimit ? "Place limit order" : "Buy " + outcome.label}
                 </button>
-            </form>
+            </form>}
         </section>
     </div>;
 }

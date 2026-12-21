@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requestBotStart, requestBotStop } from "@/bot/control";
-import { isBotType } from "@/bot/registry";
+import { isBotType, supportsMode } from "@/bot/registry";
 import { getCurrentSession } from "@/lib/get-current-session";
 import { getPolymarketClientForUser } from "@/lib/polymarket-account";
 import { SetBotDesiredStateSchema } from "@/validators/bot.validator";
@@ -23,19 +23,26 @@ export async function setBotDesiredState(
     const parsed = SetBotDesiredStateSchema.safeParse({
         botType: formData.get("botType"),
         desiredState: formData.get("desiredState"),
+        mode: formData.get("mode"),
     });
     if (!parsed.success) return { status: "error", message: "Choose a bot to start or stop." };
-    const { botType, desiredState } = parsed.data;
+    const { botType, desiredState, mode } = parsed.data;
     if (!isBotType(botType)) return { status: "error", message: "This bot is no longer available." };
 
     try {
         if (desiredState === "running") {
-            const account = await getPolymarketClientForUser(userId);
-            if (account.status !== "ready") {
-                return { status: "setup-required", message: "Connect Polymarket and add a signing key before starting the bot." };
+            if (!supportsMode(botType, mode)) return { status: "error", message: "This bot is not available in that mode." };
+            if (mode === "live") {
+                const account = await getPolymarketClientForUser(userId);
+                if (account.status !== "ready") {
+                    return { status: "setup-required", message: "Connect Polymarket and add a signing key before starting the bot live." };
+                }
             }
-            await requestBotStart(userId, botType);
+            const started = await requestBotStart(userId, botType, mode);
             revalidatePath("/dashboard/trades");
+            if (!started) {
+                return { status: "error", message: "This bot is still active in the other mode. Stop it and wait for it to shut down, then try again." };
+            }
             return { status: "success", message: "Bot start requested. It will start when the worker picks up the request." };
         }
 

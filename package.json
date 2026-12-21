@@ -10,8 +10,9 @@
     "bot:worker": "node --conditions=react-server --require ./src/bot/server-bootstrap.cjs --import tsx src/bot/cli.ts worker",
     "bot:start": "node --conditions=react-server --require ./src/bot/server-bootstrap.cjs --import tsx src/bot/cli.ts start",
     "bot:stop": "node --conditions=react-server --require ./src/bot/server-bootstrap.cjs --import tsx src/bot/cli.ts stop",
-    "test:bot": "node --conditions=react-server --require ./src/bot/server-bootstrap.cjs --import tsx --test src/bot/worker.test.ts src/bot/order-lock.test.ts src/bot/tracked-trade-bot.test.ts",
-    "test:orders": "node --import tsx --test src/lib/limit-order.test.ts"
+    "test:bot": "node --conditions=react-server --require ./src/bot/server-bootstrap.cjs --import tsx --test src/bot/worker.test.ts src/bot/order-lock.test.ts src/bot/tracked-trade-bot.test.ts src/bot/live-bot.test.ts src/lib/live-exit.test.ts",
+    "test:orders": "node --import tsx --test src/lib/limit-order.test.ts src/lib/market-price.test.ts src/lib/exit-price.test.ts src/lib/position-buys.test.ts",
+    "test:paper": "node --conditions=react-server --require ./src/bot/server-bootstrap.cjs --import tsx --test src/lib/paper-fill.test.ts src/lib/paper-account.test.ts src/bot/paper-bot.test.ts src/lib/account-updates.test.ts"
   },
   "dependencies": {
     "@better-auth/drizzle-adapter": "^1.7.28",
@@ -28,6 +29,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",
     "@types/pg": "^8.23.1",
